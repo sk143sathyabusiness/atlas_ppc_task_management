@@ -1,0 +1,59 @@
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
+import { BrowserRouter, Navigate, Route, Routes } from 'react-router-dom'
+import { AuthProvider, useAuth } from './hooks/useAuth'
+import { useProfile } from './hooks/useProfile'
+import { ToastProvider } from './components/ToastStack'
+import { Layout } from './components/Layout'
+import { RequireAuth } from './components/RequireAuth'
+import { LoginPage } from './pages/LoginPage'
+import { DashboardPage } from './pages/DashboardPage'
+import { TaskDetailPage } from './pages/TaskDetailPage'
+import { InsightsPage } from './pages/InsightsPage'
+import { AdminLayout } from './pages/admin/AdminLayout'
+import { UsersPage } from './pages/admin/UsersPage'
+import { DepartmentsPage } from './pages/admin/DepartmentsPage'
+import { CalendarPage } from './pages/admin/CalendarPage'
+import { EscalationPage } from './pages/admin/EscalationPage'
+
+const queryClient = new QueryClient()
+
+function AdminGate() {
+  const { session } = useAuth()
+  const { data: profile, isLoading } = useProfile()
+  if (!session) return <Navigate to="/login" replace />
+  if (isLoading) return null
+  if (profile?.role !== 'ppc') return <Navigate to="/" replace />
+  return <AdminLayout />
+}
+
+function App() {
+  return (
+    <QueryClientProvider client={queryClient}>
+      <AuthProvider>
+        <ToastProvider>
+        <BrowserRouter>
+          <Routes>
+            <Route path="/login" element={<LoginPage />} />
+            <Route element={<RequireAuth />}>
+              <Route element={<Layout />}>
+                <Route path="/" element={<DashboardPage />} />
+                <Route path="/tasks/:id" element={<TaskDetailPage />} />
+                <Route path="/insights" element={<InsightsPage />} />
+                <Route path="/admin" element={<AdminGate />}>
+                  <Route index element={<Navigate to="/admin/users" replace />} />
+                  <Route path="users" element={<UsersPage />} />
+                  <Route path="departments" element={<DepartmentsPage />} />
+                  <Route path="calendar" element={<CalendarPage />} />
+                  <Route path="escalation" element={<EscalationPage />} />
+                </Route>
+              </Route>
+            </Route>
+          </Routes>
+        </BrowserRouter>
+        </ToastProvider>
+      </AuthProvider>
+    </QueryClientProvider>
+  )
+}
+
+export default App

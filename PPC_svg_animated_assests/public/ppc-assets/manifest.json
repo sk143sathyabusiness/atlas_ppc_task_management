@@ -1,0 +1,86 @@
+{
+  "assigned": {
+    "title": "Task assigned",
+    "description": "A new task is ready to start.",
+    "file": "assigned.svg",
+    "accent": "#2563eb"
+  },
+  "in-progress": {
+    "title": "Production in progress",
+    "description": "Keep reporting completed pieces.",
+    "file": "in-progress.svg",
+    "accent": "#0e7490"
+  },
+  "progress-saved": {
+    "title": "Progress saved",
+    "description": "The report was accepted; work may still remain.",
+    "file": "progress-saved.svg",
+    "accent": "#0e7490"
+  },
+  "completed": {
+    "title": "Target achieved",
+    "description": "The confirmed quantity is complete.",
+    "file": "completed.svg",
+    "accent": "#15803d"
+  },
+  "at-risk": {
+    "title": "At risk",
+    "description": "The forecast indicates a possible delay.",
+    "file": "at-risk.svg",
+    "accent": "#b45309"
+  },
+  "overdue": {
+    "title": "Task overdue",
+    "description": "Review the remaining quantity and recovery plan.",
+    "file": "overdue.svg",
+    "accent": "#b91c1c"
+  },
+  "no-progress": {
+    "title": "Progress stalled",
+    "description": "No progress has been reported within the configured interval.",
+    "file": "no-progress.svg",
+    "accent": "#b45309"
+  },
+  "reminder": {
+    "title": "Workday reminder",
+    "description": "Outstanding assigned work needs attention.",
+    "file": "reminder.svg",
+    "accent": "#6d28d9"
+  },
+  "all-clear": {
+    "title": "All caught up",
+    "description": "No incomplete tasks in this view.",
+    "file": "all-clear.svg",
+    "accent": "#15803d"
+  },
+  "empty": {
+    "title": "No tasks to show",
+    "description": "Try changing filters or creating a task.",
+    "file": "empty.svg",
+    "accent": "#64748b"
+  },
+  "error": {
+    "title": "Something went wrong",
+    "description": "The request failed. Retry when ready.",
+    "file": "error.svg",
+    "accent": "#b91c1c"
+  },
+  "loading": {
+    "title": "Loading",
+    "description": "Retrieving production data.",
+    "file": "loading.svg",
+    "accent": "#2563eb"
+  },
+  "holiday": {
+    "title": "Non-working day",
+    "description": "Workday-based reminders follow the calendar.",
+    "file": "holiday.svg",
+    "accent": "#64748b"
+  },
+  "escalated": {
+    "title": "Escalation triggered",
+    "description": "The configured escalation condition has been met.",
+    "file": "escalated.svg",
+    "accent": "#b91c1c"
+  }
+}

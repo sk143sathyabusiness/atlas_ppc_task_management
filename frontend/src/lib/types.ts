@@ -1,0 +1,86 @@
+export type UserRole = 'ppc' | 'management' | 'member'
+export type TaskStatus = 'pending' | 'in_progress' | 'completed' | 'cancelled'
+export type NotificationType =
+  | 'assigned'
+  | 'daily_digest'
+  | 'task_reminder'
+  | 'escalation'
+  | 'mention'
+  | 'progress_update'
+
+export interface Profile {
+  id: string
+  email: string
+  full_name: string | null
+  role: UserRole
+  department_id: string | null
+  created_at: string
+}
+
+export interface Department {
+  id: string
+  name: string
+  code: string
+  daily_capacity_units: number
+  created_at: string
+}
+
+export interface Task {
+  id: string
+  title: string
+  style_ref: string | null
+  quantity: number
+  done: number
+  status: TaskStatus
+  priority: number
+  department_id: string
+  planned_start: string | null
+  planned_end: string | null
+  created_by: string
+  last_reminder_at: string | null
+  completed_at: string | null
+  created_at: string
+  updated_at: string
+}
+
+export interface TaskWithDepartment extends Task {
+  departments: Pick<Department, 'id' | 'name' | 'code'> | null
+}
+
+export interface TaskProgress {
+  id: string
+  task_id: string
+  delta_units: number
+  reported_by: string
+  note: string | null
+  created_at: string
+}
+
+export interface AppNotification {
+  id: string
+  user_id: string
+  type: NotificationType
+  task_id: string | null
+  title: string
+  body: string | null
+  read_at: string | null
+  dispatch: Record<string, string>
+  created_at: string
+}
+
+export interface EscalationRule {
+  id: string
+  name: string
+  rule_type: 'overdue' | 'no_progress' | 'behind_plan'
+  delay_workdays: number
+  notify_role: UserRole
+  notify_creator: boolean
+  enabled: boolean
+  created_at: string
+}
+
+export interface WorkingCalendarRow {
+  date: string
+  is_workday: boolean
+  note: string | null
+}

@@ -1,0 +1,34 @@
+import { useEffect } from 'react'
+import { useQueryClient } from '@tanstack/react-query'
+import { supabase } from './supabase'
+import { useAuth } from '../hooks/useAuth'
+import { useToast } from '../components/ToastStack'
+import type { AppNotification } from './types'
+
+// Subscribes to realtime notification inserts for the current user and
+// pushes a toast for each one.
+export function useRealtimeNotifications() {
+  const { session } = useAuth()
+  const qc = useQueryClient()
+  const { push } = useToast()
+  const userId = session?.user.id
+
+  useEffect(() => {
+    if (!userId) return
+    const channel = supabase
+      .channel(`notifications:${userId}`)
+      .on(
+        'postgres_changes',
+        { event: 'INSERT', schema: 'public', table: 'notifications', filter: `user_id=eq.${userId}` },
+        (payload) => {
+          const n = payload.new as AppNotification
+          push({ title: n.title, body: n.body ?? undefined })
+          qc.invalidateQueries({ queryKey: ['notifications'] })
+        },
+      )
+      .subscribe()
+    return () => {
+      supabase.removeChannel(channel)
+    }
+  }, [userId, qc, push])
+}
