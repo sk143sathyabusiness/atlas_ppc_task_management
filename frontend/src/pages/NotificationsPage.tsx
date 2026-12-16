@@ -58,7 +58,7 @@ export function NotificationsPage() {
     <div className="mx-auto max-w-3xl">
       <div className="animate-rise mb-4 overflow-hidden rounded-lg bg-gradient-to-r from-brand-500 via-brand-600 to-brand-800 p-5 text-white shadow-sm">
         <h1 className="text-xl font-semibold tracking-tight">Notifications</h1>
-        <p className="mt-0.5 text-sm text-white/85">Everything the system sent you, across all alert types.</p>
+        <p className="mt-0.5 text-sm text-white/90">Everything the system sent you, across all alert types.</p>
       </div>
 
       <div className="mb-4 flex flex-wrap items-center gap-2">
@@ -108,7 +108,7 @@ export function NotificationsPage() {
                     <span className="flex items-center gap-2">
                       <span className="truncate text-sm font-medium text-stone-900">{n.title}</span>
                       {!n.read_at && <span className="h-1.5 w-1.5 shrink-0 rounded-full bg-brand-500" aria-label="Unread" />}
-                      <span className="ml-auto shrink-0 rounded-full bg-stone-100 px-2 py-0.5 text-[11px] font-medium text-stone-500">
+                      <span className="ml-auto shrink-0 rounded-full bg-stone-100 px-2 py-0.5 text-[11px] font-medium text-stone-600">
                         {TYPE_LABELS[n.type]}
                       </span>
                     </span>

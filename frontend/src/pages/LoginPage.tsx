@@ -6,7 +6,7 @@ import { ROLE_LABELS, ROLE_ORDER } from '../lib/roles'
 import type { UserRole } from '../lib/types'
 
 const input =
-  'mt-1 w-full rounded-lg border border-stone-300 bg-white px-3 py-2 text-sm text-stone-900 placeholder:text-stone-400 transition focus:border-brand-500 focus:outline-none focus:ring-2 focus:ring-brand-500/20'
+  'mt-1 w-full rounded-lg border border-stone-300 bg-white px-3 py-2 text-sm text-stone-900 placeholder:text-stone-500 transition focus:border-brand-500 focus:outline-none focus:ring-2 focus:ring-brand-500/20'
 
 const FEATURES: { title: string; body: string }[] = [
   { title: 'Assign work', body: 'Tasks go to departments with a target quantity.' },
@@ -88,58 +88,70 @@ export function LoginPage() {
 
   return (
     <div className="grid min-h-[100dvh] bg-stone-50 lg:grid-cols-2">
-      <div className="relative hidden max-h-[100dvh] flex-col gap-8 overflow-y-auto bg-gradient-to-br from-brand-400 via-brand-500 to-brand-700 p-10 text-white lg:flex xl:p-12">
+      <div className="relative hidden max-h-[100dvh] flex-col gap-8 overflow-y-auto bg-gradient-to-br from-brand-600 via-brand-700 to-brand-900 p-10 text-white lg:flex xl:p-12">
         <div className="pointer-events-none absolute inset-0" aria-hidden="true">
-          <div className="animate-soft-pulse absolute -right-24 -top-24 h-72 w-72 rounded-full bg-white/20 blur-3xl" />
-          <div className="absolute -bottom-32 -left-16 h-80 w-80 rounded-full bg-yellow-300/30 blur-3xl" />
-          <div className="absolute right-10 top-1/2 h-40 w-40 rounded-full bg-brand-200/30 blur-2xl" />
+          <div className="animate-soft-pulse absolute -right-24 -top-24 h-72 w-72 rounded-full bg-brand-300/30 blur-3xl" />
+          <div className="absolute -bottom-32 -left-16 h-80 w-80 rounded-full bg-yellow-300/20 blur-3xl" />
+          <div className="absolute right-10 top-1/2 h-40 w-40 rounded-full bg-brand-200/20 blur-2xl" />
+          <span className="absolute -bottom-8 right-4 select-none text-[120px] font-bold leading-none tracking-tighter text-white/[0.06]">
+            ATLAS
+          </span>
         </div>
-        <div className="relative z-10 flex items-center gap-3">
+        <div className="animate-rise relative z-10 flex items-center gap-3">
           <img src="/atlas-logo.jpeg" alt="" className="h-9 w-9 rounded-lg object-cover ring-1 ring-white/40" />
-          <span className="text-sm font-semibold tracking-tight">Atlas <span className="text-white/70">Tasks</span></span>
+          <span className="text-sm font-semibold tracking-tight">Atlas <span className="text-brand-100">Tasks</span></span>
         </div>
 
-        <div className="relative z-10">
+        <div className="animate-rise animate-rise-1 relative z-10">
           <h2 className="max-w-md text-3xl font-semibold leading-tight tracking-tight">
             Plan the floor. Track every piece. Close every task.
           </h2>
-          <p className="mt-3 max-w-md text-sm leading-relaxed text-white/80">
+          <p className="mt-3 max-w-md text-sm leading-relaxed text-brand-100">
             Production planning assigns work to departments, and reminders keep running until the
             reported quantity matches the target.
           </p>
         </div>
 
         <ul className="relative z-10 grid max-w-xl grid-cols-2 gap-2.5">
-          {FEATURES.map((f) => (
-            <li key={f.title} className="rounded-lg bg-white/10 p-3 ring-1 ring-white/15">
-              <p className="text-xs font-semibold">{f.title}</p>
-              <p className="mt-0.5 text-[11px] leading-relaxed text-white/70">{f.body}</p>
+          {FEATURES.map((f, i) => (
+            <li
+              key={f.title}
+              className={`animate-rise animate-rise-${Math.min(i % 3 + 1, 3)} group rounded-lg bg-brand-900/40 p-3 ring-1 ring-white/20 backdrop-blur-sm transition hover:-translate-y-0.5 hover:bg-brand-900/55 hover:ring-white/30`}
+            >
+              <p className="flex items-center gap-1.5 text-xs font-semibold text-white">
+                <span className="h-1.5 w-1.5 rounded-full bg-brand-300 transition group-hover:bg-yellow-300" aria-hidden="true" />
+                {f.title}
+              </p>
+              <p className="mt-1 text-[11px] leading-relaxed text-brand-100">{f.body}</p>
             </li>
           ))}
         </ul>
 
-        <div className="relative z-10 max-w-xl">
-          <p className="text-[11px] font-semibold uppercase tracking-[0.16em] text-white/60">Roles &amp; access</p>
+        <div className="animate-rise animate-rise-2 relative z-10 max-w-xl">
+          <p className="text-[11px] font-semibold uppercase tracking-[0.16em] text-brand-100">Roles &amp; access</p>
           <ul className="mt-2 flex flex-wrap gap-1.5">
             {ROLE_ORDER.map((r) => (
-              <li key={r} className="rounded-full bg-white/10 px-2.5 py-1 text-[11px] ring-1 ring-white/15">
+              <li
+                key={r}
+                className="rounded-full bg-brand-900/40 px-2.5 py-1 text-[11px] text-white ring-1 ring-white/20 transition hover:bg-brand-900/60 hover:ring-white/35"
+              >
                 <span className="font-semibold">{ROLE_LABELS[r]}</span>
-                <span className="text-white/70"> · {ROLE_SUMMARY[r]}</span>
+                <span className="text-brand-100"> · {ROLE_SUMMARY[r]}</span>
               </li>
             ))}
           </ul>
 
-          <p className="mt-4 text-[11px] font-semibold uppercase tracking-[0.16em] text-white/60">How it works</p>
+          <p className="mt-4 text-[11px] font-semibold uppercase tracking-[0.16em] text-brand-100">How it works</p>
           <ol className="mt-2 flex flex-wrap items-center gap-x-1.5 gap-y-2">
             {FLOW.map((step, i) => (
               <li key={step} className="flex items-center gap-1.5">
-                <span className="flex items-center gap-1.5 rounded-full bg-white/10 px-2.5 py-1 text-[11px] ring-1 ring-white/15">
-                  <span className="grid h-4 w-4 place-items-center rounded-full bg-white/90 text-[10px] font-bold text-brand-700">
+                <span className="flex items-center gap-1.5 rounded-full bg-brand-900/40 px-2.5 py-1 text-[11px] text-white ring-1 ring-white/20">
+                  <span className="grid h-4 w-4 place-items-center rounded-full bg-white text-[10px] font-bold text-brand-800">
                     {i + 1}
                   </span>
                   {step}
                 </span>
-                {i < FLOW.length - 1 && <span className="text-white/40" aria-hidden="true">→</span>}
+                {i < FLOW.length - 1 && <span className="text-brand-200" aria-hidden="true">→</span>}
               </li>
             ))}
           </ol>

@@ -20,7 +20,7 @@ function AccessChips({ role, tone = 'light' }: { role: UserRole; tone?: 'light' 
           key={access}
           className={
             tone === 'dark'
-              ? 'rounded-full bg-white/10 px-2 py-0.5 text-[11px] font-medium text-white/85'
+              ? 'rounded-full bg-white/15 px-2 py-0.5 text-[11px] font-medium text-white'
               : 'rounded-full bg-stone-100 px-2 py-0.5 text-[11px] font-medium text-stone-600'
           }
         >
@@ -54,8 +54,8 @@ export function TeamSection() {
     <section className="mb-8">
       <h2 className="mb-3 text-sm font-semibold uppercase tracking-wide text-stone-500">Team &amp; access</h2>
       <div className="grid gap-4 lg:grid-cols-[320px_1fr]">
-        <div className="animate-rise rounded-lg bg-gradient-to-br from-stone-900 to-stone-700 p-5 text-white shadow-sm">
-          <p className="text-xs uppercase tracking-wide text-white/60">Your access</p>
+        <div className="animate-rise rounded-lg bg-gradient-to-br from-stone-900 via-stone-800 to-brand-900 p-5 text-white shadow-sm">
+          <p className="text-xs uppercase tracking-wide text-stone-300">Your access</p>
           {me ? (
             <>
               <div className="mt-2 flex flex-wrap items-center gap-2">
@@ -66,7 +66,7 @@ export function TeamSection() {
                   {me.status}
                 </span>
               </div>
-              <p className="mt-2 text-sm text-white/75">
+              <p className="mt-2 text-sm text-stone-200">
                 {me.full_name ?? me.email} · {deptName(me.department_id)}
               </p>
               <div className="mt-3">
@@ -74,11 +74,11 @@ export function TeamSection() {
               </div>
             </>
           ) : (
-            <p className="mt-2 text-sm text-white/70">Loading…</p>
+            <p className="mt-2 text-sm text-stone-300">Loading…</p>
           )}
         </div>
 
-        <div className="rounded-lg border border-stone-200 bg-white shadow-sm">
+        <div className="animate-rise animate-rise-1 rounded-lg border border-stone-200 bg-white shadow-sm">
           <div className="flex items-center justify-between border-b border-stone-200 px-4 py-2.5">
             <span className="text-sm font-semibold text-stone-900">
               {me && canSeeAllDepartments(me.role) ? 'Everyone' : 'Your department'}
@@ -90,7 +90,7 @@ export function TeamSection() {
               <li className="px-4 py-6 text-center text-sm text-stone-500">No people to show yet.</li>
             )}
             {people.map((p) => (
-              <li key={p.id} className="px-4 py-3">
+              <li key={p.id} className="px-4 py-3 transition hover:bg-stone-50">
                 <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
                   <span className="grid h-8 w-8 shrink-0 place-items-center rounded-full bg-stone-100 text-sm font-semibold text-stone-600">
                     {(p.full_name ?? p.email).charAt(0).toUpperCase()}
