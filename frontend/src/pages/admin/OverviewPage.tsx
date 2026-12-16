@@ -25,19 +25,19 @@ export function OverviewPage() {
   const pendingUsers = profiles?.filter((p) => p.status === 'pending').length ?? 0
 
   const stats: Stat[] = [
-    { label: 'Open tasks', value: open, to: '/', accent: 'from-amber-50 to-white border-amber-200', dot: 'bg-amber-500' },
+    { label: 'Open tasks', value: open, to: '/', accent: 'from-brand-50 to-white border-brand-200', dot: 'bg-brand-500' },
     { label: 'In progress', value: inProgress, to: '/', accent: 'from-sky-50 to-white border-sky-200', dot: 'bg-sky-500' },
     { label: 'Late', value: late, to: '/insights', accent: 'from-red-50 to-white border-red-200', dot: 'bg-red-500' },
     { label: 'Completed', value: completed, to: '/admin/archive', accent: 'from-emerald-50 to-white border-emerald-200', dot: 'bg-emerald-500' },
     { label: 'Waiting approval', value: pendingUsers, to: '/admin/users', accent: 'from-violet-50 to-white border-violet-200', dot: 'bg-violet-500' },
-    { label: 'Departments', value: departments?.length ?? 0, to: '/admin/departments', accent: 'from-zinc-50 to-white border-zinc-200', dot: 'bg-zinc-500' },
+    { label: 'Departments', value: departments?.length ?? 0, to: '/admin/departments', accent: 'from-stone-50 to-white border-stone-200', dot: 'bg-stone-500' },
   ]
 
   return (
     <div className="space-y-8">
       <div>
         <h1 className="mb-1 text-xl font-semibold tracking-tight">Admin overview</h1>
-        <p className="text-sm text-zinc-500">Live picture of the production floor.</p>
+        <p className="text-sm text-stone-500">Live picture of the production floor.</p>
       </div>
 
       <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
@@ -49,9 +49,9 @@ export function OverviewPage() {
           >
             <div className="flex items-center gap-2">
               <span className={`h-2 w-2 rounded-full ${s.dot}`} />
-              <span className="text-sm text-zinc-600">{s.label}</span>
+              <span className="text-sm text-stone-600">{s.label}</span>
             </div>
-            <p className="mt-2 text-3xl font-semibold tabular-nums text-zinc-900">{s.value}</p>
+            <p className="mt-2 text-3xl font-semibold tabular-nums text-stone-900">{s.value}</p>
           </Link>
         ))}
       </div>
@@ -65,15 +65,15 @@ export function OverviewPage() {
       )}
 
       <section>
-        <h2 className="mb-2 text-sm font-semibold uppercase tracking-wide text-zinc-500">Team</h2>
+        <h2 className="mb-2 text-sm font-semibold uppercase tracking-wide text-stone-500">Team</h2>
         <div className="flex flex-wrap gap-2">
           {(profiles ?? []).map((p) => (
-            <span key={p.id} className="inline-flex items-center gap-2 rounded-full border border-zinc-200 bg-white px-3 py-1 text-xs text-zinc-700">
+            <span key={p.id} className="inline-flex items-center gap-2 rounded-full border border-stone-200 bg-white px-3 py-1 text-xs text-stone-700">
               <span className="font-medium">{p.full_name ?? p.email}</span>
-              <span className="text-zinc-400">{ROLE_LABELS[p.role]}</span>
+              <span className="text-stone-400">{ROLE_LABELS[p.role]}</span>
             </span>
           ))}
-          {(profiles ?? []).length === 0 && <span className="text-sm text-zinc-500">No users yet.</span>}
+          {(profiles ?? []).length === 0 && <span className="text-sm text-stone-500">No users yet.</span>}
         </div>
       </section>
     </div>

@@ -1,5 +1,18 @@
 @import "tailwindcss";
 
+@theme {
+  --color-brand-50: #fdf9ee;
+  --color-brand-100: #f9edc9;
+  --color-brand-200: #f3da90;
+  --color-brand-300: #ecc257;
+  --color-brand-400: #e7ad32;
+  --color-brand-500: #e0a020;
+  --color-brand-600: #c18016;
+  --color-brand-700: #9a6014;
+  --color-brand-800: #7e4e17;
+  --color-brand-900: #6a4116;
+}
+
 @keyframes rise {
   from { opacity: 0; transform: translateY(8px); }
   to   { opacity: 1; transform: translateY(0); }

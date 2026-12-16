@@ -11,11 +11,11 @@ export const ROLE_LABELS: Record<UserRole, string> = {
 
 export const ROLE_BADGES: Record<UserRole, string> = {
   master_admin: 'bg-red-100 text-red-800',
-  admin: 'bg-amber-100 text-amber-800',
+  admin: 'bg-brand-100 text-brand-800',
   ppc: 'bg-violet-100 text-violet-800',
   management: 'bg-sky-100 text-sky-800',
   hod: 'bg-emerald-100 text-emerald-800',
-  member: 'bg-zinc-100 text-zinc-700',
+  member: 'bg-stone-100 text-stone-700',
 }
 
 // Which roles each role may assign to someone else.

@@ -4,8 +4,8 @@ import { useDepartments } from '../hooks/useDepartments'
 import { PpcFeedback } from './PpcFeedback'
 
 const input =
-  'mt-1 w-full rounded-lg border border-zinc-300 bg-white px-3 py-2 text-sm text-zinc-900 placeholder:text-zinc-400 focus:border-amber-500 focus:outline-none focus:ring-2 focus:ring-amber-500/20'
-const label = 'block text-sm font-medium text-zinc-800'
+  'mt-1 w-full rounded-lg border border-stone-300 bg-white px-3 py-2 text-sm text-stone-900 placeholder:text-stone-400 focus:border-brand-500 focus:outline-none focus:ring-2 focus:ring-brand-500/20'
+const label = 'block text-sm font-medium text-stone-800'
 
 export function TaskForm() {
   const { data: departments } = useDepartments()
@@ -45,7 +45,7 @@ export function TaskForm() {
         <button
           type="button"
           onClick={() => setOpen(true)}
-          className="rounded-lg bg-zinc-900 px-4 py-2 text-sm font-medium text-white transition hover:bg-zinc-800 active:scale-[0.98]"
+          className="rounded-lg bg-stone-900 px-4 py-2 text-sm font-medium text-white transition hover:bg-stone-800 active:scale-[0.98]"
         >
           New task
         </button>
@@ -57,7 +57,7 @@ export function TaskForm() {
   }
 
   return (
-    <form onSubmit={onSubmit} className="rounded-lg border border-zinc-200 bg-white p-5 shadow-sm">
+    <form onSubmit={onSubmit} className="rounded-lg border border-stone-200 bg-white p-5 shadow-sm">
       <div className="grid gap-4 sm:grid-cols-2">
         <div className="sm:col-span-2">
           <label htmlFor="title" className={label}>Title</label>
@@ -102,14 +102,14 @@ export function TaskForm() {
         <button
           type="submit"
           disabled={create.isPending}
-          className="rounded-lg bg-zinc-900 px-4 py-2 text-sm font-medium text-white transition hover:bg-zinc-800 active:scale-[0.98] disabled:opacity-60"
+          className="rounded-lg bg-stone-900 px-4 py-2 text-sm font-medium text-white transition hover:bg-stone-800 active:scale-[0.98] disabled:opacity-60"
         >
           {create.isPending ? 'Creating…' : 'Create task'}
         </button>
         <button
           type="button"
           onClick={() => setOpen(false)}
-          className="rounded-lg border border-zinc-300 px-4 py-2 text-sm text-zinc-700 transition hover:bg-zinc-100"
+          className="rounded-lg border border-stone-300 px-4 py-2 text-sm text-stone-700 transition hover:bg-stone-100"
         >
           Cancel
         </button>

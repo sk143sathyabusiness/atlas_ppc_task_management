@@ -14,7 +14,7 @@ export function NotificationBell() {
       <button
         type="button"
         onClick={() => setOpen((o) => !o)}
-        className="relative rounded-lg p-2 text-zinc-600 transition hover:bg-zinc-100"
+        className="relative rounded-lg p-2 text-stone-600 transition hover:bg-stone-100"
         aria-label={`Notifications${unread ? ` (${unread} unread)` : ''}`}
       >
         <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
@@ -29,18 +29,18 @@ export function NotificationBell() {
       </button>
 
       {open && (
-        <div className="absolute right-0 top-full z-50 mt-2 w-96 overflow-hidden rounded-lg border border-zinc-200 bg-white shadow-xl">
-          <div className="flex items-center justify-between border-b border-zinc-200 px-4 py-2.5">
-            <span className="text-sm font-semibold text-zinc-900">Notifications</span>
+        <div className="absolute right-0 top-full z-50 mt-2 w-96 overflow-hidden rounded-lg border border-stone-200 bg-white shadow-xl">
+          <div className="flex items-center justify-between border-b border-stone-200 px-4 py-2.5">
+            <span className="text-sm font-semibold text-stone-900">Notifications</span>
             {unread > 0 && (
-              <button type="button" onClick={() => markAll.mutate()} className="text-xs text-amber-700 hover:underline">
+              <button type="button" onClick={() => markAll.mutate()} className="text-xs text-brand-700 hover:underline">
                 Mark all read
               </button>
             )}
           </div>
-          <ul className="max-h-96 divide-y divide-zinc-100 overflow-y-auto">
+          <ul className="max-h-96 divide-y divide-stone-100 overflow-y-auto">
             {notifications?.length === 0 && (
-              <li className="px-4 py-8 text-center text-sm text-zinc-500">Nothing yet.</li>
+              <li className="px-4 py-8 text-center text-sm text-stone-500">Nothing yet.</li>
             )}
             {notifications?.map((n) => (
               <li key={n.id} className={`px-4 py-3 ${n.read_at ? 'opacity-60' : ''}`}>
@@ -57,9 +57,9 @@ export function NotificationBell() {
                     className="mt-0.5 h-6 w-8 shrink-0 object-contain"
                   />
                   <span className="min-w-0">
-                    <p className="text-sm font-medium text-zinc-900">{n.title}</p>
-                    {n.body && <p className="mt-0.5 truncate text-sm text-zinc-600">{n.body}</p>}
-                    <p className="mt-1 text-xs tabular-nums text-zinc-400">
+                    <p className="text-sm font-medium text-stone-900">{n.title}</p>
+                    {n.body && <p className="mt-0.5 truncate text-sm text-stone-600">{n.body}</p>}
+                    <p className="mt-1 text-xs tabular-nums text-stone-400">
                       {new Date(n.created_at).toLocaleString('en-IN', { timeZone: 'Asia/Kolkata' })}
                     </p>
                   </span>

@@ -8,18 +8,18 @@ export function ArchivePage() {
   return (
     <div className="max-w-5xl">
       <h1 className="mb-1 text-xl font-semibold tracking-tight">Archive</h1>
-      <p className="mb-6 text-sm text-zinc-500">Completed and cancelled tasks.</p>
+      <p className="mb-6 text-sm text-stone-500">Completed and cancelled tasks.</p>
 
       {isLoading ? (
-        <div className="h-24 animate-pulse rounded-lg bg-zinc-100" />
+        <div className="h-24 animate-pulse rounded-lg bg-stone-100" />
       ) : (archived ?? []).length === 0 ? (
-        <div className="rounded-lg border border-dashed border-zinc-300 bg-white px-6 py-16 text-center text-sm text-zinc-500">
+        <div className="rounded-lg border border-dashed border-stone-300 bg-white px-6 py-16 text-center text-sm text-stone-500">
           Nothing archived yet.
         </div>
       ) : (
-        <div className="overflow-hidden rounded-lg border border-zinc-200 bg-white">
+        <div className="overflow-hidden rounded-lg border border-stone-200 bg-white">
           <table className="w-full text-left text-sm">
-            <thead className="border-b border-zinc-200 bg-zinc-50 text-xs uppercase tracking-wide text-zinc-500">
+            <thead className="border-b border-stone-200 bg-stone-50 text-xs uppercase tracking-wide text-stone-500">
               <tr>
                 <th className="px-4 py-3 font-medium">Task</th>
                 <th className="px-4 py-3 font-medium">Department</th>
@@ -28,20 +28,20 @@ export function ArchivePage() {
                 <th className="px-4 py-3 font-medium">Updated</th>
               </tr>
             </thead>
-            <tbody className="divide-y divide-zinc-100">
+            <tbody className="divide-y divide-stone-100">
               {(archived as unknown as TaskWithDepartment[]).map((t) => (
-                <tr key={t.id} className="transition hover:bg-zinc-50">
+                <tr key={t.id} className="transition hover:bg-stone-50">
                   <td className="px-4 py-3">
-                    <Link to={`/tasks/${t.id}`} className="font-medium text-zinc-900 hover:underline">{t.title}</Link>
+                    <Link to={`/tasks/${t.id}`} className="font-medium text-stone-900 hover:underline">{t.title}</Link>
                   </td>
-                  <td className="px-4 py-3 text-zinc-700">{t.departments?.name ?? '—'}</td>
-                  <td className="px-4 py-3 tabular-nums text-zinc-700">{t.done}/{t.quantity}</td>
+                  <td className="px-4 py-3 text-stone-700">{t.departments?.name ?? '—'}</td>
+                  <td className="px-4 py-3 tabular-nums text-stone-700">{t.done}/{t.quantity}</td>
                   <td className="px-4 py-3">
                     <span className={`rounded-full px-2.5 py-0.5 text-xs font-medium ${t.status === 'completed' ? 'bg-emerald-100 text-emerald-800' : 'bg-red-100 text-red-700'}`}>
                       {t.status}
                     </span>
                   </td>
-                  <td className="px-4 py-3 tabular-nums text-zinc-500">
+                  <td className="px-4 py-3 tabular-nums text-stone-500">
                     {new Date(t.updated_at).toLocaleDateString('en-IN', { timeZone: 'Asia/Kolkata' })}
                   </td>
                 </tr>

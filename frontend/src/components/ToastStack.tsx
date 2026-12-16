@@ -29,14 +29,14 @@ export function ToastProvider({ children }: { children: ReactNode }) {
         {toasts.map((t) => (
           <div
             key={t.id}
-            className="pointer-events-auto flex items-start gap-3 rounded-lg border border-zinc-200 bg-white p-4 shadow-lg"
+            className="pointer-events-auto flex items-start gap-3 rounded-lg border border-stone-200 bg-white p-4 shadow-lg"
           >
             {t.state && (
               <img src={ppcAssetUrl(t.state)} alt="" width={40} height={30} className="h-[30px] w-10 shrink-0 object-contain" />
             )}
             <div className="min-w-0">
-              <p className="text-sm font-medium text-zinc-900">{t.title}</p>
-              {t.body && <p className="mt-0.5 text-sm text-zinc-600">{t.body}</p>}
+              <p className="text-sm font-medium text-stone-900">{t.title}</p>
+              {t.body && <p className="mt-0.5 text-sm text-stone-600">{t.body}</p>}
             </div>
           </div>
         ))}

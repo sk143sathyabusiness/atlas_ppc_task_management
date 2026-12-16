@@ -20,55 +20,54 @@ export function DashboardPage() {
   const completed = tasks?.filter((t) => t.status === 'completed').length ?? 0
 
   const stats = [
-    { label: 'Open', value: open, accent: 'from-amber-50 to-white border-amber-200', dot: 'bg-amber-500' },
-    { label: 'In progress', value: inProgress, accent: 'from-sky-50 to-white border-sky-200', dot: 'bg-sky-500' },
-    { label: 'Late', value: late, accent: 'from-red-50 to-white border-red-200', dot: 'bg-red-500' },
-    { label: 'Completed', value: completed, accent: 'from-emerald-50 to-white border-emerald-200', dot: 'bg-emerald-500' },
+    { label: 'Open', value: open, accent: 'from-brand-500 to-brand-700', dot: 'bg-white/70' },
+    { label: 'In progress', value: inProgress, accent: 'from-sky-500 to-blue-600', dot: 'bg-white/70' },
+    { label: 'Late', value: late, accent: 'from-rose-500 to-red-600', dot: 'bg-white/70' },
+    { label: 'Completed', value: completed, accent: 'from-emerald-500 to-teal-600', dot: 'bg-white/70' },
   ]
 
   return (
     <div>
-      <div className="mb-6 flex flex-wrap items-center gap-3">
-        <div>
-          <h1 className="text-xl font-semibold tracking-tight">Production tasks</h1>
-          <p className="mt-0.5 text-sm text-zinc-500">Everything assigned across departments.</p>
-        </div>
-        <div className="ml-auto flex items-center gap-2">
-          <select
-            value={departmentId}
-            onChange={(e) => setDepartmentId(e.target.value)}
-            className="rounded-lg border border-zinc-300 bg-white px-3 py-2 text-sm text-zinc-800"
-          >
-            <option value="">All departments</option>
-            {departments?.map((d) => (
-              <option key={d.id} value={d.id}>{d.name}</option>
-            ))}
-          </select>
-          <select
-            value={status}
-            onChange={(e) => setStatus(e.target.value)}
-            className="rounded-lg border border-zinc-300 bg-white px-3 py-2 text-sm text-zinc-800"
-          >
-            <option value="">All statuses</option>
-            <option value="pending">Pending</option>
-            <option value="in_progress">In progress</option>
-            <option value="completed">Completed</option>
-            <option value="cancelled">Cancelled</option>
-          </select>
-        </div>
+      <div className="animate-rise mb-4 overflow-hidden rounded-lg bg-gradient-to-r from-brand-500 via-brand-600 to-brand-800 p-5 text-white shadow-sm">
+        <h1 className="text-xl font-semibold tracking-tight">Production tasks</h1>
+        <p className="mt-0.5 text-sm text-white/85">Everything assigned across departments.</p>
+      </div>
+
+      <div className="mb-6 flex flex-wrap items-center gap-2">
+        <select
+          value={departmentId}
+          onChange={(e) => setDepartmentId(e.target.value)}
+          className="rounded-lg border border-stone-300 bg-white px-3 py-2 text-sm text-stone-800"
+        >
+          <option value="">All departments</option>
+          {departments?.map((d) => (
+            <option key={d.id} value={d.id}>{d.name}</option>
+          ))}
+        </select>
+        <select
+          value={status}
+          onChange={(e) => setStatus(e.target.value)}
+          className="rounded-lg border border-stone-300 bg-white px-3 py-2 text-sm text-stone-800"
+        >
+          <option value="">All statuses</option>
+          <option value="pending">Pending</option>
+          <option value="in_progress">In progress</option>
+          <option value="completed">Completed</option>
+          <option value="cancelled">Cancelled</option>
+        </select>
       </div>
 
       <div className="mb-6 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
         {stats.map((s, i) => (
           <div
             key={s.label}
-            className={`animate-rise animate-rise-${Math.min(i, 3)} rounded-lg border bg-gradient-to-br p-4 transition hover:-translate-y-0.5 hover:shadow-md ${s.accent}`}
+            className={`animate-rise animate-rise-${Math.min(i, 3)} rounded-lg bg-gradient-to-br p-4 text-white shadow-sm transition hover:-translate-y-0.5 hover:shadow-lg ${s.accent}`}
           >
             <div className="flex items-center gap-2">
               <span className={`h-2 w-2 rounded-full ${s.dot}`} />
-              <span className="text-sm text-zinc-600">{s.label}</span>
+              <span className="text-sm font-medium text-white/90">{s.label}</span>
             </div>
-            <p className="mt-1.5 text-2xl font-semibold tabular-nums text-zinc-900">{s.value}</p>
+            <p className="mt-1.5 text-3xl font-semibold tabular-nums">{s.value}</p>
           </div>
         ))}
       </div>

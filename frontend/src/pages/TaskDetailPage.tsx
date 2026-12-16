@@ -14,7 +14,7 @@ export function TaskDetailPage() {
   const { data: profile } = useProfile()
   const { data: calendar } = useCalendar()
 
-  if (isLoading) return <div className="h-40 animate-pulse rounded-lg bg-zinc-100" />
+  if (isLoading) return <div className="h-40 animate-pulse rounded-lg bg-stone-100" />
   if (error || !task) {
     return (
       <div className="rounded-lg border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700">
@@ -35,38 +35,38 @@ export function TaskDetailPage() {
 
   return (
     <div className="max-w-3xl">
-      <Link to="/" className="text-sm text-zinc-500 hover:text-zinc-800">← Back to tasks</Link>
+      <Link to="/" className="text-sm text-stone-500 hover:text-stone-800">← Back to tasks</Link>
 
-      <div className="mt-4 rounded-lg border border-zinc-200 bg-white p-6">
+      <div className="mt-4 rounded-lg border border-stone-200 bg-white p-6">
         <div className="flex items-start justify-between gap-4">
           <div>
-            <h1 className="text-xl font-semibold tracking-tight text-zinc-900">{task.title}</h1>
-            <p className="mt-1 text-sm text-zinc-500">
+            <h1 className="text-xl font-semibold tracking-tight text-stone-900">{task.title}</h1>
+            <p className="mt-1 text-sm text-stone-500">
               {task.departments?.name ?? 'Unknown department'}
               {task.style_ref ? ` · ${task.style_ref}` : ''}
             </p>
           </div>
-          <span className="rounded-full bg-zinc-100 px-2.5 py-0.5 text-xs font-medium text-zinc-700">
+          <span className="rounded-full bg-stone-100 px-2.5 py-0.5 text-xs font-medium text-stone-700">
             Priority {task.priority}
           </span>
         </div>
 
         <dl className="mt-5 grid grid-cols-2 gap-4 text-sm sm:grid-cols-4">
           <div>
-            <dt className="text-zinc-500">Progress</dt>
-            <dd className="mt-0.5 font-medium tabular-nums text-zinc-900">{task.done}/{task.quantity} ({pct}%)</dd>
+            <dt className="text-stone-500">Progress</dt>
+            <dd className="mt-0.5 font-medium tabular-nums text-stone-900">{task.done}/{task.quantity} ({pct}%)</dd>
           </div>
           <div>
-            <dt className="text-zinc-500">Status</dt>
-            <dd className="mt-0.5 font-medium text-zinc-900">{task.status.replace('_', ' ')}</dd>
+            <dt className="text-stone-500">Status</dt>
+            <dd className="mt-0.5 font-medium text-stone-900">{task.status.replace('_', ' ')}</dd>
           </div>
           <div>
-            <dt className="text-zinc-500">Planned start</dt>
-            <dd className="mt-0.5 tabular-nums text-zinc-900">{task.planned_start ?? '—'}</dd>
+            <dt className="text-stone-500">Planned start</dt>
+            <dd className="mt-0.5 tabular-nums text-stone-900">{task.planned_start ?? '—'}</dd>
           </div>
           <div>
-            <dt className="text-zinc-500">Planned end</dt>
-            <dd className="mt-0.5 tabular-nums text-zinc-900">{task.planned_end ?? '—'}</dd>
+            <dt className="text-stone-500">Planned end</dt>
+            <dd className="mt-0.5 tabular-nums text-stone-900">{task.planned_end ?? '—'}</dd>
           </div>
         </dl>
 
@@ -89,17 +89,17 @@ export function TaskDetailPage() {
       )}
 
       <div className="mt-6">
-        <h2 className="mb-3 text-sm font-semibold uppercase tracking-wide text-zinc-500">Progress history</h2>
-        <ul className="divide-y divide-zinc-200 rounded-lg border border-zinc-200 bg-white">
+        <h2 className="mb-3 text-sm font-semibold uppercase tracking-wide text-stone-500">Progress history</h2>
+        <ul className="divide-y divide-stone-200 rounded-lg border border-stone-200 bg-white">
           {history?.length === 0 && (
-            <li className="px-4 py-6 text-center text-sm text-zinc-500">No progress reported yet.</li>
+            <li className="px-4 py-6 text-center text-sm text-stone-500">No progress reported yet.</li>
           )}
           {history?.map((p) => (
             <li key={p.id} className="flex items-center gap-3 px-4 py-3 text-sm">
               <span className="font-medium tabular-nums text-emerald-700">+{p.delta_units}</span>
-              <span className="text-zinc-700">{p.profiles?.full_name ?? p.profiles?.email ?? 'Unknown'}</span>
-              {p.note && <span className="text-zinc-500">“{p.note}”</span>}
-              <span className="ml-auto tabular-nums text-xs text-zinc-400">
+              <span className="text-stone-700">{p.profiles?.full_name ?? p.profiles?.email ?? 'Unknown'}</span>
+              {p.note && <span className="text-stone-500">“{p.note}”</span>}
+              <span className="ml-auto tabular-nums text-xs text-stone-400">
                 {new Date(p.created_at).toLocaleString('en-IN', { timeZone: 'Asia/Kolkata' })}
               </span>
             </li>

@@ -10,21 +10,21 @@ export function MentionPicker({ taskId }: { taskId: string }) {
   const available = (candidates ?? []).filter((c) => !mentionedIds.has(c.id))
 
   return (
-    <div className="rounded-lg border border-zinc-200 bg-white p-4">
-      <p className="text-sm font-medium text-zinc-800">Tag management</p>
+    <div className="rounded-lg border border-stone-200 bg-white p-4">
+      <p className="text-sm font-medium text-stone-800">Tag management</p>
       <div className="mt-2 flex flex-wrap gap-2">
         {mentions?.map((m) => (
           <span key={m.id} className="inline-flex items-center rounded-full bg-sky-100 px-2.5 py-0.5 text-xs font-medium text-sky-800">
             @{m.profiles?.full_name ?? m.profiles?.email ?? 'user'}
           </span>
         ))}
-        {mentions?.length === 0 && <span className="text-xs text-zinc-500">Nobody tagged yet.</span>}
+        {mentions?.length === 0 && <span className="text-xs text-stone-500">Nobody tagged yet.</span>}
       </div>
       <div className="mt-3 flex gap-2">
         <select
           value={selected}
           onChange={(e) => setSelected(e.target.value)}
-          className="min-w-48 rounded-lg border border-zinc-300 px-3 py-2 text-sm text-zinc-800"
+          className="min-w-48 rounded-lg border border-stone-300 px-3 py-2 text-sm text-stone-800"
           aria-label="Person to mention"
         >
           <option value="">Select a person…</option>
@@ -38,7 +38,7 @@ export function MentionPicker({ taskId }: { taskId: string }) {
           onClick={() => {
             add.mutate(selected, { onSuccess: () => setSelected('') })
           }}
-          className="rounded-lg border border-zinc-300 px-3 py-2 text-sm text-zinc-700 transition hover:bg-zinc-100 disabled:opacity-50"
+          className="rounded-lg border border-stone-300 px-3 py-2 text-sm text-stone-700 transition hover:bg-stone-100 disabled:opacity-50"
         >
           Mention
         </button>

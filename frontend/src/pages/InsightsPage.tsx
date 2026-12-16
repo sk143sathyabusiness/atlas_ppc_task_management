@@ -27,7 +27,7 @@ function useRecentProgress() {
 
 const riskStyle: Record<RiskLevel, { label: string; badge: string }> = {
   late: { label: 'Late', badge: 'bg-red-100 text-red-700' },
-  at_risk: { label: 'At risk', badge: 'bg-amber-100 text-amber-800' },
+  at_risk: { label: 'At risk', badge: 'bg-brand-100 text-brand-800' },
   on_track: { label: 'On track', badge: 'bg-emerald-100 text-emerald-800' },
 }
 
@@ -94,23 +94,23 @@ export function InsightsPage() {
     <div className="space-y-8">
       <div>
         <h1 className="mb-1 text-xl font-semibold tracking-tight">Insights</h1>
-        <p className="text-sm text-zinc-500">
+        <p className="text-sm text-stone-500">
           Predictions from the last 14 days of reported progress. No progress data means no signal, not a guarantee.
         </p>
       </div>
 
       <div className="grid gap-4 sm:grid-cols-3">
-        <div className="rounded-lg border border-zinc-200 bg-white p-5">
-          <p className="text-sm text-zinc-500">Late</p>
+        <div className="rounded-lg border border-stone-200 bg-white p-5">
+          <p className="text-sm text-stone-500">Late</p>
           <p className="mt-1 text-3xl font-semibold tabular-nums text-red-600">{late}</p>
         </div>
-        <div className="rounded-lg border border-zinc-200 bg-white p-5">
-          <p className="text-sm text-zinc-500">At risk</p>
-          <p className="mt-1 text-3xl font-semibold tabular-nums text-amber-600">{atRisk}</p>
+        <div className="rounded-lg border border-stone-200 bg-white p-5">
+          <p className="text-sm text-stone-500">At risk</p>
+          <p className="mt-1 text-3xl font-semibold tabular-nums text-brand-600">{atRisk}</p>
         </div>
-        <div className="rounded-lg border border-zinc-200 bg-white p-5">
-          <p className="text-sm text-zinc-500">Open tasks</p>
-          <p className="mt-1 text-3xl font-semibold tabular-nums text-zinc-900">{rows.length}</p>
+        <div className="rounded-lg border border-stone-200 bg-white p-5">
+          <p className="text-sm text-stone-500">Open tasks</p>
+          <p className="mt-1 text-3xl font-semibold tabular-nums text-stone-900">{rows.length}</p>
         </div>
       </div>
 
@@ -127,10 +127,10 @@ export function InsightsPage() {
       )}
 
       <section>
-        <h2 className="mb-3 text-sm font-semibold uppercase tracking-wide text-zinc-500">Task forecast</h2>
-        <div className="overflow-hidden rounded-lg border border-zinc-200 bg-white">
+        <h2 className="mb-3 text-sm font-semibold uppercase tracking-wide text-stone-500">Task forecast</h2>
+        <div className="overflow-hidden rounded-lg border border-stone-200 bg-white">
           <table className="w-full text-left text-sm">
-            <thead className="border-b border-zinc-200 bg-zinc-50 text-xs uppercase tracking-wide text-zinc-500">
+            <thead className="border-b border-stone-200 bg-stone-50 text-xs uppercase tracking-wide text-stone-500">
               <tr>
                 <th className="px-4 py-3 font-medium">Task</th>
                 <th className="px-4 py-3 font-medium">Velocity</th>
@@ -139,20 +139,20 @@ export function InsightsPage() {
                 <th className="px-4 py-3 font-medium">Risk</th>
               </tr>
             </thead>
-            <tbody className="divide-y divide-zinc-100">
+            <tbody className="divide-y divide-stone-100">
               {rows.map(({ task, velocity, eta, risk }) => (
                 <tr key={task.id}>
                   <td className="px-4 py-3">
-                    <span className="font-medium text-zinc-900">{task.title}</span>
-                    <span className="ml-2 text-xs text-zinc-500">{task.departments?.name}</span>
+                    <span className="font-medium text-stone-900">{task.title}</span>
+                    <span className="ml-2 text-xs text-stone-500">{task.departments?.name}</span>
                   </td>
-                  <td className="px-4 py-3 tabular-nums text-zinc-700">
+                  <td className="px-4 py-3 tabular-nums text-stone-700">
                     {velocity > 0 ? `${velocity.toFixed(1)} u/day` : '—'}
                   </td>
-                  <td className="px-4 py-3 tabular-nums text-zinc-700">
+                  <td className="px-4 py-3 tabular-nums text-stone-700">
                     {eta ? eta.toLocaleDateString('en-IN', { day: '2-digit', month: 'short' }) : 'unknown'}
                   </td>
-                  <td className="px-4 py-3 tabular-nums text-zinc-700">{task.planned_end ?? '—'}</td>
+                  <td className="px-4 py-3 tabular-nums text-stone-700">{task.planned_end ?? '—'}</td>
                   <td className="px-4 py-3">
                     <span className={`inline-block rounded-full px-2.5 py-0.5 text-xs font-medium ${riskStyle[risk].badge}`}>
                       {riskStyle[risk].label}
@@ -161,7 +161,7 @@ export function InsightsPage() {
                 </tr>
               ))}
               {rows.length === 0 && (
-                <tr><td colSpan={5} className="px-4 py-8 text-center text-zinc-500">No open tasks.</td></tr>
+                <tr><td colSpan={5} className="px-4 py-8 text-center text-stone-500">No open tasks.</td></tr>
               )}
             </tbody>
           </table>
@@ -169,10 +169,10 @@ export function InsightsPage() {
       </section>
 
       <section>
-        <h2 className="mb-3 text-sm font-semibold uppercase tracking-wide text-zinc-500">
+        <h2 className="mb-3 text-sm font-semibold uppercase tracking-wide text-stone-500">
           Department workload, next 2 workweeks
         </h2>
-        <div className="rounded-lg border border-zinc-200 bg-white p-4">
+        <div className="rounded-lg border border-stone-200 bg-white p-4">
           <ResponsiveContainer width="100%" height={280}>
             <BarChart data={load}>
               <CartesianGrid strokeDasharray="3 3" stroke="#e4e4e7" vertical={false} />
