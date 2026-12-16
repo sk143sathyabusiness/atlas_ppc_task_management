@@ -1,23 +1,27 @@
 import { useState, type FormEvent } from 'react'
 import { useDepartments } from '../../hooks/useDepartments'
 import { useInviteUser, useProfiles, useUpdateProfile } from '../../hooks/useProfiles'
-import type { UserRole } from '../../lib/types'
+import { useProfile } from '../../hooks/useProfile'
+import { assignableRoles, ROLE_BADGES, ROLE_LABELS } from '../../lib/roles'
+import type { ProfileStatus, UserRole } from '../../lib/types'
 
 const input =
-  'mt-1 w-full rounded-lg border border-zinc-300 bg-white px-3 py-2 text-sm text-zinc-900 placeholder:text-zinc-400 focus:border-amber-500 focus:outline-none focus:ring-2 focus:ring-amber-500/20'
+  'mt-1 w-full rounded-lg border border-zinc-300 bg-white px-3 py-2 text-sm text-zinc-900 placeholder:text-zinc-400 transition focus:border-amber-500 focus:outline-none focus:ring-2 focus:ring-amber-500/20'
 
-const roleBadge: Record<UserRole, string> = {
-  ppc: 'bg-amber-100 text-amber-800',
-  management: 'bg-sky-100 text-sky-800',
-  member: 'bg-zinc-100 text-zinc-700',
+const statusBadge: Record<ProfileStatus, string> = {
+  pending: 'bg-amber-100 text-amber-800',
+  approved: 'bg-emerald-100 text-emerald-800',
+  suspended: 'bg-red-100 text-red-700',
 }
 
 export function UsersPage() {
+  const { data: me } = useProfile()
   const { data: profiles, isLoading } = useProfiles()
   const { data: departments } = useDepartments()
   const invite = useInviteUser()
   const update = useUpdateProfile()
   const [message, setMessage] = useState<{ kind: 'ok' | 'err'; text: string } | null>(null)
+  const roles = me ? assignableRoles(me.role) : []
 
   async function onInvite(e: FormEvent<HTMLFormElement>) {
     e.preventDefault()
@@ -36,10 +40,14 @@ export function UsersPage() {
     }
   }
 
+  const pending = profiles?.filter((p) => p.status === 'pending') ?? []
+
   return (
-    <div className="max-w-4xl">
-      <h1 className="mb-1 text-xl font-semibold tracking-tight">Users</h1>
-      <p className="mb-6 text-sm text-zinc-500">Invite people by email and set their role.</p>
+    <div className="max-w-5xl">
+      <h1 className="mb-1 text-xl font-semibold tracking-tight">Users & roles</h1>
+      <p className="mb-6 text-sm text-zinc-500">
+        Invite people, approve new accounts and set roles. You can assign: {roles.map((r) => ROLE_LABELS[r]).join(', ') || 'nothing'}.
+      </p>
 
       <form onSubmit={onInvite} className="mb-6 grid gap-3 rounded-lg border border-zinc-200 bg-white p-5 shadow-sm sm:grid-cols-[1fr_10rem_12rem_auto]">
         <div>
@@ -48,10 +56,10 @@ export function UsersPage() {
         </div>
         <div>
           <label htmlFor="invite-role" className="block text-sm font-medium text-zinc-800">Role</label>
-          <select id="invite-role" name="role" defaultValue="member" className={input}>
-            <option value="member">Member</option>
-            <option value="management">Management</option>
-            <option value="ppc">PPC</option>
+          <select id="invite-role" name="role" defaultValue={roles[0] ?? 'member'} className={input}>
+            {roles.map((r) => (
+              <option key={r} value={r}>{ROLE_LABELS[r]}</option>
+            ))}
           </select>
         </div>
         <div>
@@ -66,7 +74,7 @@ export function UsersPage() {
         <div className="flex items-end">
           <button
             type="submit"
-            disabled={invite.isPending}
+            disabled={invite.isPending || roles.length === 0}
             className="rounded-lg bg-zinc-900 px-4 py-2 text-sm font-medium text-white transition hover:bg-zinc-800 active:scale-[0.98] disabled:opacity-60"
           >
             {invite.isPending ? 'Sending…' : 'Invite'}
@@ -76,6 +84,49 @@ export function UsersPage() {
 
       {message && (
         <p className={`mb-4 text-sm ${message.kind === 'ok' ? 'text-emerald-700' : 'text-red-600'}`}>{message.text}</p>
+      )}
+
+      {pending.length > 0 && (
+        <section className="mb-6">
+          <h2 className="mb-2 text-sm font-semibold uppercase tracking-wide text-zinc-500">Waiting for approval ({pending.length})</h2>
+          <ul className="divide-y divide-zinc-200 rounded-lg border border-amber-200 bg-amber-50/40">
+            {pending.map((p) => (
+              <li key={p.id} className="flex flex-wrap items-center gap-3 px-4 py-3 text-sm">
+                <div className="min-w-0">
+                  <p className="font-medium text-zinc-900">{p.full_name ?? p.email}</p>
+                  <p className="text-xs text-zinc-500">{p.email}</p>
+                </div>
+                <div className="ml-auto flex flex-wrap items-center gap-2">
+                  <select
+                    value={p.role}
+                    onChange={(e) => update.mutate({ id: p.id, role: e.target.value as UserRole })}
+                    className="rounded-lg border border-zinc-300 px-2 py-1 text-sm"
+                    aria-label={`Role for ${p.email}`}
+                    disabled={!roles.includes(p.role) && !roles.length}
+                  >
+                    {[...new Set([p.role, ...roles])].map((r) => (
+                      <option key={r} value={r} disabled={!roles.includes(r)}>{ROLE_LABELS[r]}</option>
+                    ))}
+                  </select>
+                  <button
+                    type="button"
+                    onClick={() => update.mutate({ id: p.id, status: 'approved' })}
+                    className="rounded-lg bg-zinc-900 px-3 py-1 text-sm text-white transition hover:bg-zinc-800"
+                  >
+                    Approve
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => update.mutate({ id: p.id, status: 'suspended' })}
+                    className="rounded-lg border border-red-200 px-3 py-1 text-sm text-red-600 hover:bg-red-50"
+                  >
+                    Reject
+                  </button>
+                </div>
+              </li>
+            ))}
+          </ul>
+        </section>
       )}
 
       {isLoading ? (
@@ -88,6 +139,7 @@ export function UsersPage() {
                 <th className="px-4 py-3 font-medium">User</th>
                 <th className="px-4 py-3 font-medium">Role</th>
                 <th className="px-4 py-3 font-medium">Department</th>
+                <th className="px-4 py-3 font-medium">Status</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-zinc-100">
@@ -101,12 +153,13 @@ export function UsersPage() {
                     <select
                       value={p.role}
                       onChange={(e) => update.mutate({ id: p.id, role: e.target.value as UserRole })}
-                      className={`rounded-full px-2.5 py-0.5 text-xs font-medium ${roleBadge[p.role]}`}
+                      className={`rounded-full px-2.5 py-0.5 text-xs font-medium ${ROLE_BADGES[p.role]}`}
                       aria-label={`Role for ${p.email}`}
+                      disabled={p.id === me?.id}
                     >
-                      <option value="member">Member</option>
-                      <option value="management">Management</option>
-                      <option value="ppc">PPC</option>
+                      {[...new Set<UserRole>([p.role, ...roles])].map((r) => (
+                        <option key={r} value={r} disabled={!roles.includes(r)}>{ROLE_LABELS[r]}</option>
+                      ))}
                     </select>
                   </td>
                   <td className="px-4 py-3">
@@ -121,6 +174,23 @@ export function UsersPage() {
                         <option key={d.id} value={d.id}>{d.name}</option>
                       ))}
                     </select>
+                  </td>
+                  <td className="px-4 py-3">
+                    <div className="flex items-center gap-2">
+                      <span className={`rounded-full px-2 py-0.5 text-xs font-medium ${statusBadge[p.status]}`}>
+                        {p.status}
+                      </span>
+                      {p.status !== 'approved' && (
+                        <button type="button" onClick={() => update.mutate({ id: p.id, status: 'approved' })} className="text-xs text-emerald-700 hover:underline">
+                          approve
+                        </button>
+                      )}
+                      {p.status === 'approved' && p.id !== me?.id && (
+                        <button type="button" onClick={() => update.mutate({ id: p.id, status: 'suspended' })} className="text-xs text-red-600 hover:underline">
+                          suspend
+                        </button>
+                      )}
+                    </div>
                   </td>
                 </tr>
               ))}

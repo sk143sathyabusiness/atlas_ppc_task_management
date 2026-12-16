@@ -1,4 +1,5 @@
-export type UserRole = 'ppc' | 'management' | 'member'
+export type UserRole = 'master_admin' | 'admin' | 'ppc' | 'management' | 'hod' | 'member'
+export type ProfileStatus = 'pending' | 'approved' | 'suspended'
 export type TaskStatus = 'pending' | 'in_progress' | 'completed' | 'cancelled'
 export type NotificationType =
   | 'assigned'
@@ -13,6 +14,7 @@ export interface Profile {
   email: string
   full_name: string | null
   role: UserRole
+  status: ProfileStatus
   department_id: string | null
   created_at: string
 }

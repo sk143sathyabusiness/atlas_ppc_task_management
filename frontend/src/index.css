@@ -1,1 +1,23 @@
 @import "tailwindcss";
+
+@keyframes rise {
+  from { opacity: 0; transform: translateY(8px); }
+  to   { opacity: 1; transform: translateY(0); }
+}
+
+@keyframes soft-pulse {
+  0%, 100% { opacity: 1; }
+  50% { opacity: 0.55; }
+}
+
+.animate-rise { animation: rise 0.45s cubic-bezier(0.16, 1, 0.3, 1) both; }
+.animate-rise-1 { animation-delay: 0.06s; }
+.animate-rise-2 { animation-delay: 0.12s; }
+.animate-rise-3 { animation-delay: 0.18s; }
+.animate-soft-pulse { animation: soft-pulse 2.4s ease-in-out infinite; }
+
+@media (prefers-reduced-motion: reduce) {
+  .animate-rise, .animate-rise-1, .animate-rise-2, .animate-rise-3, .animate-soft-pulse {
+    animation: none;
+  }
+}

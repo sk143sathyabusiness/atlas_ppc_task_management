@@ -1,5 +1,6 @@
 import { useState } from 'react'
 import { useMarkAllRead, useMarkRead, useNotifications } from '../hooks/useNotifications'
+import { notificationVisual, ppcAssetUrl } from '../lib/ppcVisual'
 
 export function NotificationBell() {
   const { data: notifications } = useNotifications()
@@ -46,13 +47,22 @@ export function NotificationBell() {
                 <button
                   type="button"
                   onClick={() => !n.read_at && markRead.mutate(n.id)}
-                  className="block w-full text-left"
+                  className="flex w-full items-start gap-3 text-left"
                 >
-                  <p className="text-sm font-medium text-zinc-900">{n.title}</p>
-                  {n.body && <p className="mt-0.5 text-sm text-zinc-600">{n.body}</p>}
-                  <p className="mt-1 text-xs tabular-nums text-zinc-400">
-                    {new Date(n.created_at).toLocaleString('en-IN', { timeZone: 'Asia/Kolkata' })}
-                  </p>
+                  <img
+                    src={ppcAssetUrl(notificationVisual(n.type))}
+                    alt=""
+                    width={32}
+                    height={24}
+                    className="mt-0.5 h-6 w-8 shrink-0 object-contain"
+                  />
+                  <span className="min-w-0">
+                    <p className="text-sm font-medium text-zinc-900">{n.title}</p>
+                    {n.body && <p className="mt-0.5 truncate text-sm text-zinc-600">{n.body}</p>}
+                    <p className="mt-1 text-xs tabular-nums text-zinc-400">
+                      {new Date(n.created_at).toLocaleString('en-IN', { timeZone: 'Asia/Kolkata' })}
+                    </p>
+                  </span>
                 </button>
               </li>
             ))}

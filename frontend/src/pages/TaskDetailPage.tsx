@@ -82,7 +82,7 @@ export function TaskDetailPage() {
         <ProgressEditor task={task} />
       </div>
 
-      {profile?.role === 'ppc' && (
+      {profile && ['ppc', 'admin', 'master_admin'].includes(profile.role) && (
         <div className="mt-6">
           <MentionPicker taskId={task.id} />
         </div>
@@ -109,3 +109,4 @@ export function TaskDetailPage() {
     </div>
   )
 }
+

@@ -21,10 +21,12 @@ test.skip(!service, 'SUPABASE_SERVICE_KEY not set')
 test('login page renders the sign-in options', async ({ page }) => {
   await page.goto('/')
   await expect(page).toHaveURL(/\/login/)
-  await expect(page.getByRole('heading', { name: 'Task management' })).toBeVisible()
   await expect(page.getByLabel('Work email')).toBeVisible()
+  await expect(page.getByLabel('Password')).toBeVisible()
   await expect(page.getByRole('button', { name: 'Email me a magic link' })).toBeVisible()
   await expect(page.getByRole('button', { name: 'Continue with Google' })).toBeVisible()
+  await page.getByRole('button', { name: 'Create account' }).first().click()
+  await expect(page.getByRole('button', { name: 'Create account' }).last()).toBeVisible()
 })
 
 test('ppc can create a task, report progress and receive a notification', async ({ page }) => {
@@ -42,7 +44,7 @@ test('ppc can create a task, report progress and receive a notification', async 
     expect(createErr).toBeNull()
     userId = created.user!.id
 
-    const { error: roleErr } = await admin.from('profiles').update({ role: 'ppc' }).eq('id', userId)
+    const { error: roleErr } = await admin.from('profiles').update({ role: 'ppc', status: 'approved' }).eq('id', userId)
     expect(roleErr).toBeNull()
 
     const { data: dept, error: deptErr } = await admin
@@ -113,3 +115,4 @@ test('ppc can create a task, report progress and receive a notification', async 
     if (userId) await admin.auth.admin.deleteUser(userId)
   }
 })
+

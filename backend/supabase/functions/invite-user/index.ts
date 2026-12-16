@@ -19,7 +19,10 @@ Deno.serve(async (req) => {
 
   const admin = adminClient()
   const { data: profile } = await admin.from('profiles').select('role').eq('id', user.id).single()
-  if (profile?.role !== 'ppc') return json({ error: 'forbidden: PPC only' }, 403)
+  const callerRole = profile?.role as string | undefined
+  if (!callerRole || !['master_admin', 'admin', 'ppc'].includes(callerRole)) {
+    return json({ error: 'forbidden: admin or PPC only' }, 403)
+  }
 
   let body: { email?: string; role?: string; department_id?: string | null }
   try {
@@ -29,17 +32,28 @@ Deno.serve(async (req) => {
   }
   if (!body.email) return json({ error: 'email is required' }, 400)
 
+  const assignable: Record<string, string[]> = {
+    master_admin: ['master_admin', 'admin', 'ppc', 'management', 'hod', 'member'],
+    admin: ['ppc', 'management', 'hod', 'member'],
+    ppc: ['hod', 'member'],
+  }
+  const role = body.role ?? 'member'
+  if (!assignable[callerRole].includes(role)) {
+    return json({ error: `forbidden: ${callerRole} cannot assign role ${role}` }, 403)
+  }
+
   const siteUrl = Deno.env.get('SITE_URL') ?? 'http://localhost:5173'
   const { data, error } = await admin.auth.admin.inviteUserByEmail(body.email, {
     redirectTo: siteUrl,
   })
   if (error) return json({ error: error.message }, 400)
 
-  if (data.user && (body.role || body.department_id)) {
+  if (data.user) {
     const { error: updateError } = await admin
       .from('profiles')
       .update({
-        ...(body.role ? { role: body.role } : {}),
+        role,
+        status: 'approved',
         ...(body.department_id !== undefined ? { department_id: body.department_id } : {}),
       })
       .eq('id', data.user.id)

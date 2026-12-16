@@ -1,6 +1,7 @@
 import { useEffect } from 'react'
 import { useQueryClient } from '@tanstack/react-query'
 import { supabase } from './supabase'
+import { notificationVisual } from './ppcVisual'
 import { useAuth } from '../hooks/useAuth'
 import { useToast } from '../components/ToastStack'
 import type { AppNotification } from './types'
@@ -22,7 +23,7 @@ export function useRealtimeNotifications() {
         { event: 'INSERT', schema: 'public', table: 'notifications', filter: `user_id=eq.${userId}` },
         (payload) => {
           const n = payload.new as AppNotification
-          push({ title: n.title, body: n.body ?? undefined })
+          push({ title: n.title, body: n.body ?? undefined, state: notificationVisual(n.type) })
           qc.invalidateQueries({ queryKey: ['notifications'] })
         },
       )

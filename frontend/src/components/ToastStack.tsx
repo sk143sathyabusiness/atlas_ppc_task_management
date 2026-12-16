@@ -1,9 +1,12 @@
 import { createContext, useCallback, useContext, useState, type ReactNode } from 'react'
+import { ppcAssetUrl } from '../lib/ppcVisual'
+import type { PpcState } from './PpcFeedback'
 
 interface Toast {
   id: number
   title: string
   body?: string
+  state?: PpcState
 }
 
 const ToastContext = createContext<{ push: (t: Omit<Toast, 'id'>) => void } | null>(null)
@@ -26,10 +29,15 @@ export function ToastProvider({ children }: { children: ReactNode }) {
         {toasts.map((t) => (
           <div
             key={t.id}
-            className="pointer-events-auto rounded-lg border border-zinc-200 bg-white p-4 shadow-lg"
+            className="pointer-events-auto flex items-start gap-3 rounded-lg border border-zinc-200 bg-white p-4 shadow-lg"
           >
-            <p className="text-sm font-medium text-zinc-900">{t.title}</p>
-            {t.body && <p className="mt-0.5 text-sm text-zinc-600">{t.body}</p>}
+            {t.state && (
+              <img src={ppcAssetUrl(t.state)} alt="" width={40} height={30} className="h-[30px] w-10 shrink-0 object-contain" />
+            )}
+            <div className="min-w-0">
+              <p className="text-sm font-medium text-zinc-900">{t.title}</p>
+              {t.body && <p className="mt-0.5 text-sm text-zinc-600">{t.body}</p>}
+            </div>
           </div>
         ))}
       </div>

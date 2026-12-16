@@ -10,10 +10,13 @@ import { DashboardPage } from './pages/DashboardPage'
 import { TaskDetailPage } from './pages/TaskDetailPage'
 import { InsightsPage } from './pages/InsightsPage'
 import { AdminLayout } from './pages/admin/AdminLayout'
+import { OverviewPage } from './pages/admin/OverviewPage'
 import { UsersPage } from './pages/admin/UsersPage'
 import { DepartmentsPage } from './pages/admin/DepartmentsPage'
 import { CalendarPage } from './pages/admin/CalendarPage'
 import { EscalationPage } from './pages/admin/EscalationPage'
+import { ActivityPage } from './pages/admin/ActivityPage'
+import { ArchivePage } from './pages/admin/ArchivePage'
 
 const queryClient = new QueryClient()
 
@@ -22,7 +25,7 @@ function AdminGate() {
   const { data: profile, isLoading } = useProfile()
   if (!session) return <Navigate to="/login" replace />
   if (isLoading) return null
-  if (profile?.role !== 'ppc') return <Navigate to="/" replace />
+  if (!profile || !['master_admin', 'admin', 'ppc'].includes(profile.role)) return <Navigate to="/" replace />
   return <AdminLayout />
 }
 
@@ -40,11 +43,13 @@ function App() {
                 <Route path="/tasks/:id" element={<TaskDetailPage />} />
                 <Route path="/insights" element={<InsightsPage />} />
                 <Route path="/admin" element={<AdminGate />}>
-                  <Route index element={<Navigate to="/admin/users" replace />} />
+                  <Route index element={<OverviewPage />} />
                   <Route path="users" element={<UsersPage />} />
                   <Route path="departments" element={<DepartmentsPage />} />
                   <Route path="calendar" element={<CalendarPage />} />
                   <Route path="escalation" element={<EscalationPage />} />
+                  <Route path="activity" element={<ActivityPage />} />
+                  <Route path="archive" element={<ArchivePage />} />
                 </Route>
               </Route>
             </Route>
