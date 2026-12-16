@@ -1,6 +1,7 @@
-import { Link, useParams } from 'react-router-dom'
+import { Link, useNavigate, useParams } from 'react-router-dom'
 import { ProgressEditor } from '../components/ProgressEditor'
 import { MentionPicker } from '../components/MentionPicker'
+import { TaskEditor } from '../components/TaskEditor'
 import { PpcFeedback, taskVisual } from '../components/PpcFeedback'
 import { useTask, useTaskProgress } from '../hooks/useTask'
 import { useProfile } from '../hooks/useProfile'
@@ -13,6 +14,7 @@ export function TaskDetailPage() {
   const { data: history } = useTaskProgress(id)
   const { data: profile } = useProfile()
   const { data: calendar } = useCalendar()
+  const navigate = useNavigate()
 
   if (isLoading) return <div className="h-40 animate-pulse rounded-lg bg-stone-100" />
   if (error || !task) {
@@ -83,9 +85,15 @@ export function TaskDetailPage() {
       </div>
 
       {profile && ['ppc', 'admin', 'master_admin'].includes(profile.role) && (
-        <div className="mt-6">
+
+        <div className="mt-6 space-y-4">
+
+          <TaskEditor task={task} onDeleted={() => navigate('/')} />
+
           <MentionPicker taskId={task.id} />
+
         </div>
+
       )}
 
       <div className="mt-6">

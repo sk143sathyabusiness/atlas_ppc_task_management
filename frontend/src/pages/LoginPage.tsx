@@ -2,9 +2,31 @@ import { useState, type FormEvent } from 'react'
 import { Navigate } from 'react-router-dom'
 import { useAuth } from '../hooks/useAuth'
 import { supabase } from '../lib/supabase'
+import { ROLE_LABELS, ROLE_ORDER } from '../lib/roles'
+import type { UserRole } from '../lib/types'
 
 const input =
   'mt-1 w-full rounded-lg border border-stone-300 bg-white px-3 py-2 text-sm text-stone-900 placeholder:text-stone-400 transition focus:border-brand-500 focus:outline-none focus:ring-2 focus:ring-brand-500/20'
+
+const FEATURES: { title: string; body: string }[] = [
+  { title: 'Assign work', body: 'Tasks go to departments with a target quantity.' },
+  { title: 'Track progress', body: 'Reported units roll up against the target.' },
+  { title: 'Reminders', body: 'Nudges keep running until the work is done.' },
+  { title: 'Escalation', body: 'Overdue tasks climb the chain automatically.' },
+  { title: 'Insights', body: 'Forecasts and department workload at a glance.' },
+  { title: 'Roles & approval', body: 'Admins approve accounts and set access levels.' },
+]
+
+const ROLE_SUMMARY: Record<UserRole, string> = {
+  master_admin: 'Full control',
+  admin: 'Approves accounts',
+  ppc: 'Plans & assigns',
+  management: 'Oversight',
+  hod: 'Leads a department',
+  member: 'Works on tasks',
+}
+
+const FLOW = ['Create account', 'Confirm email', 'Admin approves', 'Sign in', 'Get tasks & alerts']
 
 type Mode = 'signin' | 'signup'
 
@@ -66,7 +88,7 @@ export function LoginPage() {
 
   return (
     <div className="grid min-h-[100dvh] bg-stone-50 lg:grid-cols-2">
-      <div className="relative hidden flex-col justify-between overflow-hidden bg-gradient-to-br from-brand-400 via-brand-500 to-brand-700 p-12 text-white lg:flex">
+      <div className="relative hidden max-h-[100dvh] flex-col gap-8 overflow-y-auto bg-gradient-to-br from-brand-400 via-brand-500 to-brand-700 p-10 text-white lg:flex xl:p-12">
         <div className="pointer-events-none absolute inset-0" aria-hidden="true">
           <div className="animate-soft-pulse absolute -right-24 -top-24 h-72 w-72 rounded-full bg-white/20 blur-3xl" />
           <div className="absolute -bottom-32 -left-16 h-80 w-80 rounded-full bg-yellow-300/30 blur-3xl" />
@@ -76,6 +98,7 @@ export function LoginPage() {
           <img src="/atlas-logo.jpeg" alt="" className="h-9 w-9 rounded-lg object-cover ring-1 ring-white/40" />
           <span className="text-sm font-semibold tracking-tight">Atlas <span className="text-white/70">Tasks</span></span>
         </div>
+
         <div className="relative z-10">
           <h2 className="max-w-md text-3xl font-semibold leading-tight tracking-tight">
             Plan the floor. Track every piece. Close every task.
@@ -85,7 +108,42 @@ export function LoginPage() {
             reported quantity matches the target.
           </p>
         </div>
-        <p className="relative z-10 text-xs text-white/70">PPC · Management · Department heads · Members</p>
+
+        <ul className="relative z-10 grid max-w-xl grid-cols-2 gap-2.5">
+          {FEATURES.map((f) => (
+            <li key={f.title} className="rounded-lg bg-white/10 p-3 ring-1 ring-white/15">
+              <p className="text-xs font-semibold">{f.title}</p>
+              <p className="mt-0.5 text-[11px] leading-relaxed text-white/70">{f.body}</p>
+            </li>
+          ))}
+        </ul>
+
+        <div className="relative z-10 max-w-xl">
+          <p className="text-[11px] font-semibold uppercase tracking-[0.16em] text-white/60">Roles &amp; access</p>
+          <ul className="mt-2 flex flex-wrap gap-1.5">
+            {ROLE_ORDER.map((r) => (
+              <li key={r} className="rounded-full bg-white/10 px-2.5 py-1 text-[11px] ring-1 ring-white/15">
+                <span className="font-semibold">{ROLE_LABELS[r]}</span>
+                <span className="text-white/70"> · {ROLE_SUMMARY[r]}</span>
+              </li>
+            ))}
+          </ul>
+
+          <p className="mt-4 text-[11px] font-semibold uppercase tracking-[0.16em] text-white/60">How it works</p>
+          <ol className="mt-2 flex flex-wrap items-center gap-x-1.5 gap-y-2">
+            {FLOW.map((step, i) => (
+              <li key={step} className="flex items-center gap-1.5">
+                <span className="flex items-center gap-1.5 rounded-full bg-white/10 px-2.5 py-1 text-[11px] ring-1 ring-white/15">
+                  <span className="grid h-4 w-4 place-items-center rounded-full bg-white/90 text-[10px] font-bold text-brand-700">
+                    {i + 1}
+                  </span>
+                  {step}
+                </span>
+                {i < FLOW.length - 1 && <span className="text-white/40" aria-hidden="true">→</span>}
+              </li>
+            ))}
+          </ol>
+        </div>
       </div>
 
       <div className="flex items-center justify-center px-4 py-12">
@@ -180,6 +238,17 @@ export function LoginPage() {
           <p className="mt-4 text-center text-xs text-stone-500">
             New accounts need approval by an administrator before they can see tasks.
           </p>
+
+          <ol className="mt-5 flex flex-wrap items-center justify-center gap-x-1 gap-y-1.5 lg:hidden">
+            {FLOW.map((step, i) => (
+              <li key={step} className="flex items-center gap-1">
+                <span className="rounded-full bg-stone-100 px-2 py-0.5 text-[11px] text-stone-600">
+                  <span className="font-semibold text-stone-800">{i + 1}.</span> {step}
+                </span>
+                {i < FLOW.length - 1 && <span className="text-stone-300" aria-hidden="true">→</span>}
+              </li>
+            ))}
+          </ol>
         </div>
       </div>
     </div>

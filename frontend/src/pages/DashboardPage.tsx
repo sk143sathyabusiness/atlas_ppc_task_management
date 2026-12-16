@@ -1,6 +1,8 @@
 import { useState } from 'react'
 import { TaskForm } from '../components/TaskForm'
 import { TaskTable } from '../components/TaskTable'
+import { DepartmentStatus } from '../components/DepartmentStatus'
+import { TeamSection } from '../components/TeamSection'
 import { PpcFeedback } from '../components/PpcFeedback'
 import { useDepartments } from '../hooks/useDepartments'
 import { useProfile } from '../hooks/useProfile'
@@ -77,6 +79,13 @@ export function DashboardPage() {
           <TaskForm />
         </div>
       )}
+
+      <section className="mb-8">
+        <h2 className="mb-3 text-sm font-semibold uppercase tracking-wide text-stone-500">Department status</h2>
+        <DepartmentStatus />
+      </section>
+
+      <TeamSection />
 
       {isLoading && <PpcFeedback state="loading" compact />}
       {error && <PpcFeedback state="error" compact message={`Could not load tasks: ${error.message}`} />}

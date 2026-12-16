@@ -39,6 +39,7 @@ export function Layout() {
           <nav className="flex items-center gap-1">
             <NavLink to="/" end className={navClass}>Dashboard</NavLink>
             <NavLink to="/insights" className={navClass}>Insights</NavLink>
+            <NavLink to="/notifications" className={navClass}>Alerts</NavLink>
             {profile && ADMIN_ROLES.includes(profile.role) && (
               <NavLink to="/admin/users" className={navClass}>Admin</NavLink>
             )}

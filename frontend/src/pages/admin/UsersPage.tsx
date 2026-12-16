@@ -1,6 +1,6 @@
 import { useState, type FormEvent } from 'react'
 import { useDepartments } from '../../hooks/useDepartments'
-import { useInviteUser, useProfiles, useUpdateProfile } from '../../hooks/useProfiles'
+import { useDeleteUser, useInviteUser, useProfiles, useUpdateProfile } from '../../hooks/useProfiles'
 import { useProfile } from '../../hooks/useProfile'
 import { assignableRoles, ROLE_BADGES, ROLE_LABELS } from '../../lib/roles'
 import type { ProfileStatus, UserRole } from '../../lib/types'
@@ -20,6 +20,7 @@ export function UsersPage() {
   const { data: departments } = useDepartments()
   const invite = useInviteUser()
   const update = useUpdateProfile()
+  const remove = useDeleteUser()
   const [message, setMessage] = useState<{ kind: 'ok' | 'err'; text: string } | null>(null)
   const roles = me ? assignableRoles(me.role) : []
 
@@ -188,6 +189,17 @@ export function UsersPage() {
                       {p.status === 'approved' && p.id !== me?.id && (
                         <button type="button" onClick={() => update.mutate({ id: p.id, status: 'suspended' })} className="text-xs text-red-600 hover:underline">
                           suspend
+                        </button>
+                      )}
+                      {me?.role === 'master_admin' && p.id !== me?.id && (
+                        <button
+                          type="button"
+                          onClick={() => {
+                            if (window.confirm(`Remove ${p.email} permanently?`)) remove.mutate(p.id)
+                          }}
+                          className="text-xs text-red-600 hover:underline"
+                        >
+                          remove
                         </button>
                       )}
                     </div>

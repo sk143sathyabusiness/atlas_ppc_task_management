@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import { Link } from 'react-router-dom'
 import { useMarkAllRead, useMarkRead, useNotifications } from '../hooks/useNotifications'
 import { notificationVisual, ppcAssetUrl } from '../lib/ppcVisual'
 
@@ -67,6 +68,15 @@ export function NotificationBell() {
               </li>
             ))}
           </ul>
+          <div className="border-t border-stone-200 px-4 py-2 text-center">
+            <Link
+              to="/notifications"
+              onClick={() => setOpen(false)}
+              className="text-xs font-medium text-brand-700 hover:underline"
+            >
+              View all notifications
+            </Link>
+          </div>
         </div>
       )}
     </div>
