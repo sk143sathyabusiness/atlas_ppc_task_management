@@ -3,7 +3,7 @@ import { useProfile } from '../hooks/useProfile'
 import { useProfiles } from '../hooks/useProfiles'
 import { useAllUserPermissions, usePermissionCatalog } from '../hooks/usePermissions'
 import type { ProfileStatus, UserRole } from '../lib/types'
-import { ROLE_BADGES, ROLE_LABELS, ROLE_ORDER, canSeeAllDepartments } from '../lib/roles'
+import { ROLE_BADGES, ROLE_LABELS, ROLE_ORDER } from '../lib/roles'
 
 const STATUS_STYLES: Record<ProfileStatus, string> = {
   approved: 'bg-emerald-100 text-emerald-800',
@@ -67,7 +67,6 @@ export function TeamSection() {
   }
 
   const people = (profiles ?? [])
-    .filter((p) => (me ? canSeeAllDepartments(me.role) || p.department_id === me.department_id : false))
     .slice()
     .sort((a, b) => {
       const role = ROLE_ORDER.indexOf(a.role) - ROLE_ORDER.indexOf(b.role)
@@ -107,9 +106,7 @@ export function TeamSection() {
 
         <div className="animate-rise animate-rise-1 rounded-lg border border-stone-200 bg-white shadow-sm">
           <div className="flex items-center justify-between border-b border-stone-200 px-4 py-2.5">
-            <span className="text-sm font-semibold text-stone-900">
-              {me && canSeeAllDepartments(me.role) ? 'Everyone' : 'Your department'}
-            </span>
+            <span className="text-sm font-semibold text-stone-900">Everyone</span>
             <span className="text-xs tabular-nums text-stone-500">{people.length} people</span>
           </div>
           <ul className="max-h-96 divide-y divide-stone-100 overflow-y-auto">
