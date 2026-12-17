@@ -10,6 +10,55 @@ See [OVERVIEW.md](OVERVIEW.md) for the product summary.
 - Backend: Supabase (Postgres + RLS, Auth, Realtime, Edge Functions in TypeScript)
 - Project ref: `cbilofenjsciqtxxmhhx`
 
+## Workflow
+
+### Task lifecycle
+
+```mermaid
+flowchart TD
+  A["PPC / Admin / Master admin creates a task"] --> B["Assign it to a department"]
+  B --> C{"Department has an HOD?"}
+  C -- yes --> D["HOD is notified"]
+  C -- no --> E["All department members are notified"]
+  D --> F["Department works on it"]
+  E --> F
+  F --> G["HOD / member reports progress"]
+  G --> H["Done quantity rolls up against the target"]
+  H --> I{"done >= quantity?"}
+  I -- yes --> J["Task completed"]
+  I -- no --> K["Hourly reminder cron"]
+  K --> L{"Escalation rule matches? overdue / no progress / behind plan"}
+  L -- yes --> M["Escalation sent to management and the creator"]
+  L -- no --> G
+  M --> G
+```
+
+### Account and access flow
+
+```mermaid
+flowchart TD
+  S["Sign up or invite"] --> P{"Invited by a manager?"}
+  P -- yes --> A["Approved automatically"]
+  P -- no --> W["Pending approval"]
+  W --> AD{"Admin approves?"}
+  AD -- yes --> A
+  AD -- no --> X["Suspended"]
+  A --> R["Role: master admin / admin / PPC / management / HOD / member"]
+  R --> DEF["Role gives its default rights"]
+  DEF --> GRANT["Admin / PPC / management can grant extra rights on the Rights page"]
+  GRANT --> ACC["admin.access unlocks the Admin area"]
+  GRANT --> ACT["Granted rights unlock their actions everywhere"]
+```
+
+### Role hierarchy
+
+```mermaid
+flowchart LR
+  MA["Master admin"] --> A["Admin"]
+  A --> P["PPC manager"]
+  P --> M["Management / HOD / Member"]
+```
+
 ## Project layout
 
 ```
@@ -83,9 +132,17 @@ Cron calls must send the service role key as the `Authorization` header; the fun
 
 ## Roles
 
-- `ppc` – creates/assigns tasks, manages departments, users, calendar, escalation rules
-- `management` – read-only visibility, receives escalations/mentions
-- `member` – reports progress on their department's work
+Hierarchy: `master_admin` > `admin` > `ppc` > `management` / `hod` / `member`.
+
+- `master_admin` – full control over everything, including removing users
+- `admin` – approves accounts, assigns roles, manages people
+- `ppc` – creates/assigns tasks, manages departments, calendar, escalation rules
+- `management` – oversight across departments, receives escalations
+- `hod` – leads one department; new tasks are routed to them first
+- `member` – works on tasks and reports progress
+
+Beyond the role defaults, individual rights can be granted per person on the
+Rights page (Admin → Rights).
 
 ## Deployment
 
