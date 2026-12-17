@@ -1,8 +1,9 @@
 import { useDepartments } from '../hooks/useDepartments'
 import { useProfile } from '../hooks/useProfile'
 import { useProfiles } from '../hooks/useProfiles'
+import { useAllUserPermissions, usePermissionCatalog } from '../hooks/usePermissions'
 import type { ProfileStatus, UserRole } from '../lib/types'
-import { ROLE_BADGES, ROLE_LABELS, ROLE_ORDER, canSeeAllDepartments, roleAccess } from '../lib/roles'
+import { ROLE_BADGES, ROLE_LABELS, ROLE_ORDER, canSeeAllDepartments } from '../lib/roles'
 
 const STATUS_STYLES: Record<ProfileStatus, string> = {
   approved: 'bg-emerald-100 text-emerald-800',
@@ -12,19 +13,30 @@ const STATUS_STYLES: Record<ProfileStatus, string> = {
 
 const STATUS_RANK: Record<ProfileStatus, number> = { approved: 0, pending: 1, suspended: 2 }
 
-function AccessChips({ role, tone = 'light' }: { role: UserRole; tone?: 'light' | 'dark' }) {
+interface AccessItem {
+  label: string
+  granted: boolean
+}
+
+function AccessChips({ items, tone = 'light' }: { items: AccessItem[]; tone?: 'light' | 'dark' }) {
   return (
     <span className="flex flex-wrap gap-1">
-      {roleAccess(role).map((access) => (
+      {items.map(({ label, granted }) => (
         <span
-          key={access}
+          key={`${granted ? 'g' : 'r'}-${label}`}
+          title={granted ? 'Granted on top of the role' : 'From the role'}
           className={
             tone === 'dark'
-              ? 'rounded-full bg-white/15 px-2 py-0.5 text-[11px] font-medium text-white'
-              : 'rounded-full bg-stone-100 px-2 py-0.5 text-[11px] font-medium text-stone-600'
+              ? granted
+                ? 'rounded-full bg-brand-300 px-2 py-0.5 text-[11px] font-semibold text-brand-900'
+                : 'rounded-full bg-white/15 px-2 py-0.5 text-[11px] font-medium text-white'
+              : granted
+                ? 'rounded-full bg-brand-100 px-2 py-0.5 text-[11px] font-medium text-brand-800 ring-1 ring-brand-300'
+                : 'rounded-full bg-stone-100 px-2 py-0.5 text-[11px] font-medium text-stone-600'
           }
         >
-          {access}
+          {granted && <span aria-hidden="true">+ </span>}
+          {label}
         </span>
       ))}
     </span>
@@ -35,9 +47,24 @@ export function TeamSection() {
   const { data: me } = useProfile()
   const { data: profiles } = useProfiles()
   const { data: departments } = useDepartments()
+  const { data: catalog } = usePermissionCatalog()
+  const { data: grants } = useAllUserPermissions()
 
   const deptName = (id: string | null | undefined) =>
     departments?.find((d) => d.id === id)?.name ?? 'No department'
+
+  const labelOf = (code: string) => catalog?.find((c) => c.code === code)?.label ?? code
+
+  // Role defaults + explicit grants; a granted right that the role already
+  // gives is shown once, as granted.
+  function accessFor(userId: string, role: UserRole): AccessItem[] {
+    const granted = new Set((grants ?? []).filter((g) => g.user_id === userId).map((g) => g.permission))
+    const defaults = (catalog ?? []).filter((c) => c.default_roles.includes(role)).map((c) => c.code)
+    return [
+      ...defaults.filter((code) => !granted.has(code)).map((code) => ({ label: labelOf(code), granted: false })),
+      ...[...granted].map((code) => ({ label: labelOf(code), granted: true })),
+    ]
+  }
 
   const people = (profiles ?? [])
     .filter((p) => (me ? canSeeAllDepartments(me.role) || p.department_id === me.department_id : false))
@@ -70,7 +97,7 @@ export function TeamSection() {
                 {me.full_name ?? me.email} · {deptName(me.department_id)}
               </p>
               <div className="mt-3">
-                <AccessChips role={me.role} tone="dark" />
+                <AccessChips items={accessFor(me.id, me.role)} tone="dark" />
               </div>
             </>
           ) : (
@@ -115,7 +142,7 @@ export function TeamSection() {
                   </span>
                 </div>
                 <div className="mt-1.5 pl-11">
-                  <AccessChips role={p.role} />
+                  <AccessChips items={accessFor(p.id, p.role)} />
                 </div>
               </li>
             ))}

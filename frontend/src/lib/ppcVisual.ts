@@ -21,7 +21,14 @@ export function notificationVisual(type: NotificationType): PpcState {
   }
 }
 
-export function ppcAssetUrl(state: PpcState): string {
+export function ppcAssetUrl(state: string): string {
   const base = import.meta.env.BASE_URL
   return `${base.replace(/\/?$/, '/')}ppc-assets/${state}.svg`
+}
+
+export type KpiState = 'open' | 'in-progress' | 'late' | 'completed'
+
+// KPI cards use the "-zero" artwork when their count is zero.
+export function kpiVisual(state: KpiState, value: number): string {
+  return value === 0 ? `${state}-zero` : state
 }

@@ -3,7 +3,7 @@ import { useProfile } from '../hooks/useProfile'
 import { useMyPermissions } from '../hooks/usePermissions'
 import { useTasks } from '../hooks/useTasks'
 import { useDailyPopup } from '../hooks/useDailyPopup'
-import { useRealtimeNotifications } from '../lib/realtimeNotifications'
+import { useRealtimeNotifications, useRealtimeTasks } from '../lib/realtimeNotifications'
 import { supabase } from '../lib/supabase'
 import { NotificationBell } from './NotificationBell'
 import { DailyPopup } from './DailyPopup'
@@ -23,6 +23,7 @@ export function Layout() {
   const incomplete = (tasks ?? []).filter((t) => t.status !== 'completed' && t.status !== 'cancelled')
   const popup = useDailyPopup(incomplete)
   useRealtimeNotifications()
+  useRealtimeTasks()
   const navigate = useNavigate()
 
   return (

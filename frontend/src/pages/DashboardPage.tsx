@@ -8,6 +8,7 @@ import { PpcFeedback } from '../components/PpcFeedback'
 import { useDepartments } from '../hooks/useDepartments'
 import { useMyPermissions } from '../hooks/usePermissions'
 import { useTasks } from '../hooks/useTasks'
+import { kpiVisual, ppcAssetUrl, type KpiState } from '../lib/ppcVisual'
 
 export function DashboardPage() {
   const { has } = useMyPermissions()
@@ -22,11 +23,11 @@ export function DashboardPage() {
   const late = tasks?.filter((t) => t.planned_end && t.planned_end < today && t.status !== 'completed' && t.status !== 'cancelled').length ?? 0
   const completed = tasks?.filter((t) => t.status === 'completed').length ?? 0
 
-  const stats = [
-    { label: 'Open', value: open, accent: 'from-brand-500 to-brand-700', dot: 'bg-white/70' },
-    { label: 'In progress', value: inProgress, accent: 'from-sky-500 to-blue-600', dot: 'bg-white/70' },
-    { label: 'Late', value: late, accent: 'from-rose-500 to-red-600', dot: 'bg-white/70' },
-    { label: 'Completed', value: completed, accent: 'from-emerald-500 to-teal-600', dot: 'bg-white/70' },
+  const stats: { label: string; value: number; accent: string; dot: string; visual: KpiState }[] = [
+    { label: 'Open', value: open, accent: 'from-brand-500 to-brand-700', dot: 'bg-white/70', visual: 'open' },
+    { label: 'In progress', value: inProgress, accent: 'from-sky-500 to-blue-600', dot: 'bg-white/70', visual: 'in-progress' },
+    { label: 'Late', value: late, accent: 'from-rose-500 to-red-600', dot: 'bg-white/70', visual: 'late' },
+    { label: 'Completed', value: completed, accent: 'from-emerald-500 to-teal-600', dot: 'bg-white/70', visual: 'completed' },
   ]
 
   return (
@@ -64,13 +65,22 @@ export function DashboardPage() {
         {stats.map((s, i) => (
           <div
             key={s.label}
-            className={`animate-rise animate-rise-${Math.min(i, 3)} rounded-lg bg-gradient-to-br p-4 text-white shadow-sm transition hover:-translate-y-0.5 hover:shadow-lg ${s.accent}`}
+            className={`animate-rise animate-rise-${Math.min(i, 3)} flex items-center justify-between gap-2 rounded-lg bg-gradient-to-br p-4 text-white shadow-sm transition hover:-translate-y-0.5 hover:shadow-lg ${s.accent}`}
           >
-            <div className="flex items-center gap-2">
-              <span className={`h-2 w-2 rounded-full ${s.dot}`} />
-              <span className="text-sm font-medium text-white/90">{s.label}</span>
+            <div className="min-w-0">
+              <div className="flex items-center gap-2">
+                <span className={`h-2 w-2 rounded-full ${s.dot}`} />
+                <span className="text-sm font-medium text-white/90">{s.label}</span>
+              </div>
+              <p className="mt-1.5 text-3xl font-semibold tabular-nums">{s.value}</p>
             </div>
-            <p className="mt-1.5 text-3xl font-semibold tabular-nums">{s.value}</p>
+            <img
+              src={ppcAssetUrl(kpiVisual(s.visual, s.value))}
+              alt=""
+              width={64}
+              height={59}
+              className="h-14 w-auto shrink-0 drop-shadow-sm"
+            />
           </div>
         ))}
       </div>
