@@ -1,5 +1,6 @@
 import { useState, type FormEvent } from 'react'
 import { useDepartments } from '../hooks/useDepartments'
+import { useMyPermissions } from '../hooks/usePermissions'
 import { useDeleteTask, useUpdateTask } from '../hooks/useTasks'
 import type { TaskWithDepartment } from '../lib/types'
 
@@ -9,6 +10,7 @@ const label = 'block text-sm font-medium text-stone-800'
 
 export function TaskEditor({ task, onDeleted }: { task: TaskWithDepartment; onDeleted: () => void }) {
   const { data: departments } = useDepartments()
+  const { has } = useMyPermissions()
   const update = useUpdateTask()
   const remove = useDeleteTask()
   const [editing, setEditing] = useState(false)
@@ -36,16 +38,22 @@ export function TaskEditor({ task, onDeleted }: { task: TaskWithDepartment; onDe
   }
 
   if (!editing) {
+    const canEdit = has('tasks.edit')
+    const canStatus = has('tasks.status')
+    const canDelete = has('tasks.delete')
+    if (!canEdit && !canStatus && !canDelete) return null
     return (
       <div className="flex flex-wrap gap-2">
-        <button
-          type="button"
-          onClick={() => setEditing(true)}
-          className="rounded-lg border border-stone-300 px-3 py-1.5 text-sm text-stone-700 transition hover:bg-stone-100"
-        >
-          Edit task
-        </button>
-        {task.status !== 'cancelled' && task.status !== 'completed' && (
+        {canEdit && (
+          <button
+            type="button"
+            onClick={() => setEditing(true)}
+            className="rounded-lg border border-stone-300 px-3 py-1.5 text-sm text-stone-700 transition hover:bg-stone-100"
+          >
+            Edit task
+          </button>
+        )}
+        {canStatus && task.status !== 'cancelled' && task.status !== 'completed' && (
           <button
             type="button"
             onClick={() => update.mutate({ id: task.id, status: 'cancelled' })}
@@ -54,17 +62,19 @@ export function TaskEditor({ task, onDeleted }: { task: TaskWithDepartment; onDe
             Cancel task
           </button>
         )}
-        <button
-          type="button"
-          onClick={() => {
-            if (window.confirm('Delete this task and its progress history?')) {
-              remove.mutate(task.id, { onSuccess: onDeleted })
-            }
-          }}
-          className="rounded-lg border border-red-200 px-3 py-1.5 text-sm text-red-600 transition hover:bg-red-50"
-        >
-          Delete
-        </button>
+        {canDelete && (
+          <button
+            type="button"
+            onClick={() => {
+              if (window.confirm('Delete this task and its progress history?')) {
+                remove.mutate(task.id, { onSuccess: onDeleted })
+              }
+            }}
+            className="rounded-lg border border-red-200 px-3 py-1.5 text-sm text-red-600 transition hover:bg-red-50"
+          >
+            Delete
+          </button>
+        )}
       </div>
     )
   }

@@ -2,6 +2,7 @@ import { useState, type FormEvent } from 'react'
 import { useDepartments } from '../../hooks/useDepartments'
 import { useDeleteUser, useInviteUser, useProfiles, useUpdateProfile } from '../../hooks/useProfiles'
 import { useProfile } from '../../hooks/useProfile'
+import { useMyPermissions } from '../../hooks/usePermissions'
 import { assignableRoles, ROLE_BADGES, ROLE_LABELS } from '../../lib/roles'
 import type { ProfileStatus, UserRole } from '../../lib/types'
 
@@ -16,6 +17,7 @@ const statusBadge: Record<ProfileStatus, string> = {
 
 export function UsersPage() {
   const { data: me } = useProfile()
+  const { has } = useMyPermissions()
   const { data: profiles, isLoading } = useProfiles()
   const { data: departments } = useDepartments()
   const invite = useInviteUser()
@@ -50,6 +52,7 @@ export function UsersPage() {
         Invite people, approve new accounts and set roles. You can assign: {roles.map((r) => ROLE_LABELS[r]).join(', ') || 'nothing'}.
       </p>
 
+      {has('users.invite') && (
       <form onSubmit={onInvite} className="mb-6 grid gap-3 rounded-lg border border-stone-200 bg-white p-5 shadow-sm sm:grid-cols-[1fr_10rem_12rem_auto]">
         <div>
           <label htmlFor="invite-email" className="block text-sm font-medium text-stone-800">Email</label>
@@ -82,6 +85,7 @@ export function UsersPage() {
           </button>
         </div>
       </form>
+      )}
 
       {message && (
         <p className={`mb-4 text-sm ${message.kind === 'ok' ? 'text-emerald-700' : 'text-red-600'}`}>{message.text}</p>
@@ -103,26 +107,30 @@ export function UsersPage() {
                     onChange={(e) => update.mutate({ id: p.id, role: e.target.value as UserRole })}
                     className="rounded-lg border border-stone-300 px-2 py-1 text-sm"
                     aria-label={`Role for ${p.email}`}
-                    disabled={!roles.includes(p.role) && !roles.length}
+                    disabled={!has('users.role') || (!roles.includes(p.role) && !roles.length)}
                   >
                     {[...new Set([p.role, ...roles])].map((r) => (
                       <option key={r} value={r} disabled={!roles.includes(r)}>{ROLE_LABELS[r]}</option>
                     ))}
                   </select>
-                  <button
-                    type="button"
-                    onClick={() => update.mutate({ id: p.id, status: 'approved' })}
-                    className="rounded-lg bg-stone-900 px-3 py-1 text-sm text-white transition hover:bg-stone-800"
-                  >
-                    Approve
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => update.mutate({ id: p.id, status: 'suspended' })}
-                    className="rounded-lg border border-red-200 px-3 py-1 text-sm text-red-600 hover:bg-red-50"
-                  >
-                    Reject
-                  </button>
+                  {has('users.approve') && (
+                    <>
+                      <button
+                        type="button"
+                        onClick={() => update.mutate({ id: p.id, status: 'approved' })}
+                        className="rounded-lg bg-stone-900 px-3 py-1 text-sm text-white transition hover:bg-stone-800"
+                      >
+                        Approve
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => update.mutate({ id: p.id, status: 'suspended' })}
+                        className="rounded-lg border border-red-200 px-3 py-1 text-sm text-red-600 hover:bg-red-50"
+                      >
+                        Reject
+                      </button>
+                    </>
+                  )}
                 </div>
               </li>
             ))}
@@ -156,7 +164,7 @@ export function UsersPage() {
                       onChange={(e) => update.mutate({ id: p.id, role: e.target.value as UserRole })}
                       className={`rounded-full px-2.5 py-0.5 text-xs font-medium ${ROLE_BADGES[p.role]}`}
                       aria-label={`Role for ${p.email}`}
-                      disabled={p.id === me?.id}
+                      disabled={p.id === me?.id || !has('users.role')}
                     >
                       {[...new Set<UserRole>([p.role, ...roles])].map((r) => (
                         <option key={r} value={r} disabled={!roles.includes(r)}>{ROLE_LABELS[r]}</option>
@@ -169,6 +177,7 @@ export function UsersPage() {
                       onChange={(e) => update.mutate({ id: p.id, department_id: e.target.value || null })}
                       className="rounded-lg border border-stone-300 px-2 py-1 text-sm text-stone-700"
                       aria-label={`Department for ${p.email}`}
+                      disabled={!has('users.approve')}
                     >
                       <option value="">None</option>
                       {departments?.map((d) => (
@@ -181,17 +190,17 @@ export function UsersPage() {
                       <span className={`rounded-full px-2 py-0.5 text-xs font-medium ${statusBadge[p.status]}`}>
                         {p.status}
                       </span>
-                      {p.status !== 'approved' && (
+                      {has('users.approve') && p.status !== 'approved' && (
                         <button type="button" onClick={() => update.mutate({ id: p.id, status: 'approved' })} className="text-xs text-emerald-700 hover:underline">
                           approve
                         </button>
                       )}
-                      {p.status === 'approved' && p.id !== me?.id && (
+                      {has('users.approve') && p.status === 'approved' && p.id !== me?.id && (
                         <button type="button" onClick={() => update.mutate({ id: p.id, status: 'suspended' })} className="text-xs text-red-600 hover:underline">
                           suspend
                         </button>
                       )}
-                      {me?.role === 'master_admin' && p.id !== me?.id && (
+                      {has('users.remove') && p.id !== me?.id && (
                         <button
                           type="button"
                           onClick={() => {

@@ -1,7 +1,7 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { BrowserRouter, Navigate, Route, Routes } from 'react-router-dom'
 import { AuthProvider, useAuth } from './hooks/useAuth'
-import { useProfile } from './hooks/useProfile'
+import { useMyPermissions } from './hooks/usePermissions'
 import { ToastProvider } from './components/ToastStack'
 import { Layout } from './components/Layout'
 import { RequireAuth } from './components/RequireAuth'
@@ -19,15 +19,16 @@ import { EscalationPage } from './pages/admin/EscalationPage'
 import { ActivityPage } from './pages/admin/ActivityPage'
 import { ArchivePage } from './pages/admin/ArchivePage'
 import { LogsPage } from './pages/admin/LogsPage'
+import { RightsPage } from './pages/admin/RightsPage'
 
 const queryClient = new QueryClient()
 
 function AdminGate() {
   const { session } = useAuth()
-  const { data: profile, isLoading } = useProfile()
+  const { has, isLoading } = useMyPermissions()
   if (!session) return <Navigate to="/login" replace />
   if (isLoading) return null
-  if (!profile || !['master_admin', 'admin', 'ppc'].includes(profile.role)) return <Navigate to="/" replace />
+  if (!has('admin.access')) return <Navigate to="/" replace />
   return <AdminLayout />
 }
 
@@ -53,6 +54,7 @@ function App() {
                   <Route path="escalation" element={<EscalationPage />} />
                   <Route path="activity" element={<ActivityPage />} />
                   <Route path="logs" element={<LogsPage />} />
+                  <Route path="rights" element={<RightsPage />} />
                   <Route path="archive" element={<ArchivePage />} />
                 </Route>
               </Route>

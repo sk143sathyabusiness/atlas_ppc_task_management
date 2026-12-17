@@ -1,5 +1,6 @@
 import { useState, type FormEvent } from 'react'
 import { useDeleteRule, useEscalationRules, useUpsertRule } from '../../hooks/useEscalation'
+import { useMyPermissions } from '../../hooks/usePermissions'
 import type { EscalationRule, UserRole } from '../../lib/types'
 
 const input =
@@ -13,6 +14,8 @@ const ruleLabel: Record<EscalationRule['rule_type'], string> = {
 
 export function EscalationPage() {
   const { data: rules, isLoading } = useEscalationRules()
+  const { has } = useMyPermissions()
+  const canManage = has('escalation.manage')
   const upsert = useUpsertRule()
   const remove = useDeleteRule()
   const [editing, setEditing] = useState<string | null>(null)
@@ -53,6 +56,7 @@ export function EscalationPage() {
         Checked hourly on workdays. Each rule notifies at most once per task per day.
       </p>
 
+      {canManage && (
       <form onSubmit={onAdd} className="mb-6 grid gap-3 rounded-lg border border-stone-200 bg-white p-5 shadow-sm sm:grid-cols-2">
         <div>
           <label htmlFor="rule-name" className="block text-sm font-medium text-stone-800">Name</label>
@@ -87,6 +91,7 @@ export function EscalationPage() {
           </button>
         </div>
       </form>
+      )}
 
       {isLoading ? (
         <div className="h-24 animate-pulse rounded-lg bg-stone-100" />
@@ -124,11 +129,15 @@ export function EscalationPage() {
                     {rule.enabled ? 'enabled' : 'disabled'}
                   </span>
                   <div className="ml-auto flex gap-2">
-                    <button type="button" onClick={() => upsert.mutate({ ...rule, enabled: !rule.enabled })} className="rounded-lg border border-stone-300 px-3 py-1 text-sm text-stone-700 hover:bg-stone-100">
-                      {rule.enabled ? 'Disable' : 'Enable'}
-                    </button>
-                    <button type="button" onClick={() => setEditing(rule.id)} className="rounded-lg border border-stone-300 px-3 py-1 text-sm text-stone-700 hover:bg-stone-100">Edit</button>
-                    <button type="button" onClick={() => remove.mutate(rule.id)} className="rounded-lg border border-red-200 px-3 py-1 text-sm text-red-600 hover:bg-red-50">Delete</button>
+                    {canManage && (
+                      <>
+                        <button type="button" onClick={() => upsert.mutate({ ...rule, enabled: !rule.enabled })} className="rounded-lg border border-stone-300 px-3 py-1 text-sm text-stone-700 hover:bg-stone-100">
+                          {rule.enabled ? 'Disable' : 'Enable'}
+                        </button>
+                        <button type="button" onClick={() => setEditing(rule.id)} className="rounded-lg border border-stone-300 px-3 py-1 text-sm text-stone-700 hover:bg-stone-100">Edit</button>
+                        <button type="button" onClick={() => remove.mutate(rule.id)} className="rounded-lg border border-red-200 px-3 py-1 text-sm text-red-600 hover:bg-red-50">Delete</button>
+                      </>
+                    )}
                   </div>
                 </div>
               )}

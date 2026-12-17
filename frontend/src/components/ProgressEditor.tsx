@@ -1,9 +1,11 @@
 import { useState, type FormEvent } from 'react'
+import { useMyPermissions } from '../hooks/usePermissions'
 import { useReportProgress } from '../hooks/useTasks'
 import type { TaskWithDepartment } from '../lib/types'
 import { PpcFeedback } from './PpcFeedback'
 
 export function ProgressEditor({ task }: { task: TaskWithDepartment }) {
+  const { has } = useMyPermissions()
   const report = useReportProgress()
   const [error, setError] = useState('')
   const [saved, setSaved] = useState(false)
@@ -28,6 +30,8 @@ export function ProgressEditor({ task }: { task: TaskWithDepartment }) {
       setError(err instanceof Error ? err.message : 'Could not report progress')
     }
   }
+
+  if (!has('progress.report')) return null
 
   if (complete) {
     return (

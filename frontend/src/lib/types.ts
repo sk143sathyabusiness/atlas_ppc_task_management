@@ -101,3 +101,18 @@ export interface AuditLogRow {
   details: Record<string, unknown>
   created_at: string
 }
+
+export interface Permission {
+  code: string
+  label: string
+  group_name: string
+  description: string
+  default_roles: UserRole[]
+}
+
+export interface UserPermission {
+  user_id: string
+  permission: string
+  granted_by: string | null
+  granted_at: string
+}

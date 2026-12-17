@@ -1,5 +1,6 @@
 import { useState } from 'react'
 import { useCalendar, useClearWorkday, useSetWorkday } from '../../hooks/useCalendar'
+import { useMyPermissions } from '../../hooks/usePermissions'
 
 const WEEKDAYS = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat']
 
@@ -33,6 +34,8 @@ export function CalendarPage() {
   const [mode, setMode] = useState<'working' | 'holiday'>('working')
   const [note, setNote] = useState('')
   const { data: calendar } = useCalendar()
+  const { has } = useMyPermissions()
+  const canManage = has('calendar.manage')
   const setWorkday = useSetWorkday()
   const clear = useClearWorkday()
   const byDate = new Map((calendar ?? []).map((r) => [r.date, r]))
@@ -207,7 +210,7 @@ export function CalendarPage() {
                   <button
                     type="button"
                     onClick={save}
-                    disabled={setWorkday.isPending}
+                    disabled={setWorkday.isPending || !canManage}
                     className="rounded-lg bg-stone-900 px-4 py-2 text-sm font-medium text-white transition hover:bg-stone-800 active:scale-[0.98] disabled:opacity-60"
                   >
                     {setWorkday.isPending ? 'Saving…' : 'Save day'}
@@ -216,13 +219,18 @@ export function CalendarPage() {
                     <button
                       type="button"
                       onClick={clearSelected}
-                      disabled={clear.isPending}
+                      disabled={clear.isPending || !canManage}
                       className="rounded-lg border border-stone-300 px-4 py-2 text-sm font-medium text-stone-700 transition hover:bg-stone-50 active:scale-[0.98] disabled:opacity-60"
                     >
                       Clear override
                     </button>
                   )}
                 </div>
+                {!canManage && (
+                  <p className="mt-3 rounded-lg bg-amber-50 px-3 py-2 text-xs text-amber-800">
+                    You can view the calendar but not change it (calendar.manage right is required).
+                  </p>
+                )}
                 <p className="mt-3 text-xs text-stone-500">
                   Weekends count as holidays unless you mark them as working.
                 </p>

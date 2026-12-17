@@ -1,5 +1,6 @@
 import { Link, NavLink, Outlet, useNavigate } from 'react-router-dom'
 import { useProfile } from '../hooks/useProfile'
+import { useMyPermissions } from '../hooks/usePermissions'
 import { useTasks } from '../hooks/useTasks'
 import { useDailyPopup } from '../hooks/useDailyPopup'
 import { useRealtimeNotifications } from '../lib/realtimeNotifications'
@@ -15,10 +16,9 @@ function navClass({ isActive }: { isActive: boolean }) {
     : `${baseLink} text-stone-600 hover:bg-stone-100 hover:text-stone-900`
 }
 
-const ADMIN_ROLES = ['master_admin', 'admin', 'ppc']
-
 export function Layout() {
   const { data: profile } = useProfile()
+  const { has } = useMyPermissions()
   const { data: tasks } = useTasks()
   const incomplete = (tasks ?? []).filter((t) => t.status !== 'completed' && t.status !== 'cancelled')
   const popup = useDailyPopup(incomplete)
@@ -40,7 +40,7 @@ export function Layout() {
             <NavLink to="/" end className={navClass}>Dashboard</NavLink>
             <NavLink to="/insights" className={navClass}>Insights</NavLink>
             <NavLink to="/notifications" className={navClass}>Alerts</NavLink>
-            {profile && ADMIN_ROLES.includes(profile.role) && (
+            {has('admin.access') && (
               <NavLink to="/admin/users" className={navClass}>Admin</NavLink>
             )}
           </nav>

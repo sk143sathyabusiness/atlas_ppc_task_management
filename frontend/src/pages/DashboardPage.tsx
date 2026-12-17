@@ -6,12 +6,11 @@ import { TeamSection } from '../components/TeamSection'
 import { RecentDispatches } from '../components/RecentDispatches'
 import { PpcFeedback } from '../components/PpcFeedback'
 import { useDepartments } from '../hooks/useDepartments'
-import { useProfile } from '../hooks/useProfile'
+import { useMyPermissions } from '../hooks/usePermissions'
 import { useTasks } from '../hooks/useTasks'
-import { canAccessAdmin } from '../lib/roles'
 
 export function DashboardPage() {
-  const { data: profile } = useProfile()
+  const { has } = useMyPermissions()
   const { data: departments } = useDepartments()
   const [departmentId, setDepartmentId] = useState('')
   const [status, setStatus] = useState('')
@@ -76,7 +75,7 @@ export function DashboardPage() {
         ))}
       </div>
 
-      {profile && ['ppc', 'admin', 'master_admin'].includes(profile.role) && (
+      {has('tasks.create') && (
         <div className="mb-6">
           <TaskForm />
         </div>
@@ -89,7 +88,7 @@ export function DashboardPage() {
 
       <TeamSection />
 
-      {profile && canAccessAdmin(profile.role) && (
+      {has('admin.access') && (
         <div className="mb-8">
           <RecentDispatches />
         </div>

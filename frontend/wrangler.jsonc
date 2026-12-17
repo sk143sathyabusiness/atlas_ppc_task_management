@@ -2,13 +2,12 @@
   "$schema": "node_modules/wrangler/config-schema.json",
   "name": "atlas-ppc-task-management",
   "compatibility_date": "2026-12-16",
-  "workers_dev": true,
+  "workers_dev": false,
   "assets": {
     "directory": "./dist",
     "not_found_handling": "single-page-application"
   },
   "routes": [
-    { "pattern": "tasks.atlasppcworkflow.dpdns.org", "custom_domain": true },
-    { "pattern": "ppc.atlasppcworkflow.dpdns.org", "custom_domain": true }
+    { "pattern": "tasks.atlasppcworkflow.dpdns.org", "custom_domain": true }
   ]
 }

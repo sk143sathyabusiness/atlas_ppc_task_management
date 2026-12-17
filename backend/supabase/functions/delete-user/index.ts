@@ -2,7 +2,7 @@ import { createClient } from 'npm:@supabase/supabase-js@2'
 import { adminClient } from '../_shared/supabase.ts'
 import { corsHeaders, json } from '../_shared/http.ts'
 
-// Deletes a user (master admin only). Body: { user_id }
+// Deletes a user (requires the users.remove permission). Body: { user_id }
 Deno.serve(async (req) => {
   if (req.method === 'OPTIONS') return new Response('ok', { headers: corsHeaders })
 
@@ -17,9 +17,10 @@ Deno.serve(async (req) => {
   const { data: { user } } = await userClient.auth.getUser()
   if (!user) return json({ error: 'unauthorized' }, 401)
 
+  const { data: canRemove } = await userClient.rpc('has_permission', { perm: 'users.remove' })
+  if (!canRemove) return json({ error: 'forbidden: users.remove permission required' }, 403)
+
   const admin = adminClient()
-  const { data: profile } = await admin.from('profiles').select('role').eq('id', user.id).single()
-  if (profile?.role !== 'master_admin') return json({ error: 'forbidden: master admin only' }, 403)
 
   let body: { user_id?: string }
   try {

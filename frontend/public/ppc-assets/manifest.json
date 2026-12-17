@@ -1,86 +1,170 @@
-{
-  "assigned": {
-    "title": "Task assigned",
-    "description": "A new task is ready to start.",
-    "file": "assigned.svg",
-    "accent": "#2563eb"
+[
+  {
+    "id": "open",
+    "label": "Open tasks",
+    "file": "open.svg",
+    "placement": "dashboard card"
   },
-  "in-progress": {
-    "title": "Production in progress",
-    "description": "Keep reporting completed pieces.",
+  {
+    "id": "open-zero",
+    "label": "No open tasks",
+    "file": "open-zero.svg",
+    "placement": "dashboard card"
+  },
+  {
+    "id": "in-progress",
+    "label": "Production in progress",
     "file": "in-progress.svg",
-    "accent": "#0e7490"
+    "placement": "dashboard card"
   },
-  "progress-saved": {
-    "title": "Progress saved",
-    "description": "The report was accepted; work may still remain.",
-    "file": "progress-saved.svg",
-    "accent": "#0e7490"
+  {
+    "id": "in-progress-zero",
+    "label": "Ready to start",
+    "file": "in-progress-zero.svg",
+    "placement": "dashboard card"
   },
-  "completed": {
-    "title": "Target achieved",
-    "description": "The confirmed quantity is complete.",
+  {
+    "id": "late",
+    "label": "Late tasks",
+    "file": "late.svg",
+    "placement": "dashboard card"
+  },
+  {
+    "id": "late-zero",
+    "label": "No late tasks",
+    "file": "late-zero.svg",
+    "placement": "dashboard card"
+  },
+  {
+    "id": "completed",
+    "label": "Completed tasks",
     "file": "completed.svg",
-    "accent": "#15803d"
+    "placement": "dashboard card"
   },
-  "at-risk": {
-    "title": "At risk",
-    "description": "The forecast indicates a possible delay.",
+  {
+    "id": "completed-zero",
+    "label": "No completed tasks yet",
+    "file": "completed-zero.svg",
+    "placement": "dashboard card"
+  },
+  {
+    "id": "assigned",
+    "label": "Task assigned",
+    "file": "assigned.svg",
+    "placement": "workflow feedback or department tile"
+  },
+  {
+    "id": "progress-saved",
+    "label": "Progress saved",
+    "file": "progress-saved.svg",
+    "placement": "workflow feedback or department tile"
+  },
+  {
+    "id": "at-risk",
+    "label": "At risk",
     "file": "at-risk.svg",
-    "accent": "#b45309"
+    "placement": "workflow feedback or department tile"
   },
-  "overdue": {
-    "title": "Task overdue",
-    "description": "Review the remaining quantity and recovery plan.",
-    "file": "overdue.svg",
-    "accent": "#b91c1c"
-  },
-  "no-progress": {
-    "title": "Progress stalled",
-    "description": "No progress has been reported within the configured interval.",
+  {
+    "id": "no-progress",
+    "label": "No recent progress",
     "file": "no-progress.svg",
-    "accent": "#b45309"
+    "placement": "workflow feedback or department tile"
   },
-  "reminder": {
-    "title": "Workday reminder",
-    "description": "Outstanding assigned work needs attention.",
+  {
+    "id": "reminder",
+    "label": "Task reminder",
     "file": "reminder.svg",
-    "accent": "#6d28d9"
+    "placement": "workflow feedback or department tile"
   },
-  "all-clear": {
-    "title": "All caught up",
-    "description": "No incomplete tasks in this view.",
-    "file": "all-clear.svg",
-    "accent": "#15803d"
-  },
-  "empty": {
-    "title": "No tasks to show",
-    "description": "Try changing filters or creating a task.",
-    "file": "empty.svg",
-    "accent": "#64748b"
-  },
-  "error": {
-    "title": "Something went wrong",
-    "description": "The request failed. Retry when ready.",
-    "file": "error.svg",
-    "accent": "#b91c1c"
-  },
-  "loading": {
-    "title": "Loading",
-    "description": "Retrieving production data.",
-    "file": "loading.svg",
-    "accent": "#2563eb"
-  },
-  "holiday": {
-    "title": "Non-working day",
-    "description": "Workday-based reminders follow the calendar.",
-    "file": "holiday.svg",
-    "accent": "#64748b"
-  },
-  "escalated": {
-    "title": "Escalation triggered",
-    "description": "The configured escalation condition has been met.",
+  {
+    "id": "escalated",
+    "label": "Escalation",
     "file": "escalated.svg",
-    "accent": "#b91c1c"
+    "placement": "workflow feedback or department tile"
+  },
+  {
+    "id": "all-clear",
+    "label": "All caught up",
+    "file": "all-clear.svg",
+    "placement": "workflow feedback or department tile"
+  },
+  {
+    "id": "error",
+    "label": "Something went wrong",
+    "file": "error.svg",
+    "placement": "workflow feedback or department tile"
+  },
+  {
+    "id": "loading",
+    "label": "Loading",
+    "file": "loading.svg",
+    "placement": "workflow feedback or department tile"
+  },
+  {
+    "id": "empty",
+    "label": "No matching tasks",
+    "file": "empty.svg",
+    "placement": "workflow feedback or department tile"
+  },
+  {
+    "id": "holiday",
+    "label": "Non-working day",
+    "file": "holiday.svg",
+    "placement": "workflow feedback or department tile"
+  },
+  {
+    "id": "insights",
+    "label": "Production insights",
+    "file": "insights.svg",
+    "placement": "workflow feedback or department tile"
+  },
+  {
+    "id": "email",
+    "label": "Email digest",
+    "file": "email.svg",
+    "placement": "workflow feedback or department tile"
+  },
+  {
+    "id": "cutting",
+    "label": "Cutting department",
+    "file": "cutting.svg",
+    "placement": "workflow feedback or department tile"
+  },
+  {
+    "id": "sewing",
+    "label": "Sewing department",
+    "file": "sewing.svg",
+    "placement": "workflow feedback or department tile"
+  },
+  {
+    "id": "checking",
+    "label": "Checking department",
+    "file": "checking.svg",
+    "placement": "workflow feedback or department tile"
+  },
+  {
+    "id": "packing",
+    "label": "Packing department",
+    "file": "packing.svg",
+    "placement": "workflow feedback or department tile"
+  },
+  {
+    "id": "fabric",
+    "label": "Fabric department",
+    "file": "fabric.svg",
+    "placement": "workflow feedback or department tile"
+  },
+  {
+    "id": "offline",
+    "label": "Connection unavailable",
+    "file": "offline.svg",
+    "placement": "workflow feedback or department tile"
+  },
+  {
+    "id": "banner",
+    "label": "Production planning team",
+    "file": "banner.svg",
+    "placement": "gold production tasks banner"
   }
-}
+]

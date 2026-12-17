@@ -4,7 +4,6 @@ import { MentionPicker } from '../components/MentionPicker'
 import { TaskEditor } from '../components/TaskEditor'
 import { PpcFeedback, taskVisual } from '../components/PpcFeedback'
 import { useTask, useTaskProgress } from '../hooks/useTask'
-import { useProfile } from '../hooks/useProfile'
 import { useCalendar } from '../hooks/useCalendar'
 import { workdaysBetween } from '../lib/workday'
 
@@ -12,7 +11,6 @@ export function TaskDetailPage() {
   const { id } = useParams()
   const { data: task, isLoading, error } = useTask(id)
   const { data: history } = useTaskProgress(id)
-  const { data: profile } = useProfile()
   const { data: calendar } = useCalendar()
   const navigate = useNavigate()
 
@@ -84,17 +82,10 @@ export function TaskDetailPage() {
         <ProgressEditor task={task} />
       </div>
 
-      {profile && ['ppc', 'admin', 'master_admin'].includes(profile.role) && (
-
-        <div className="mt-6 space-y-4">
-
-          <TaskEditor task={task} onDeleted={() => navigate('/')} />
-
-          <MentionPicker taskId={task.id} />
-
-        </div>
-
-      )}
+      <div className="mt-6 space-y-4">
+        <TaskEditor task={task} onDeleted={() => navigate('/')} />
+        <MentionPicker taskId={task.id} />
+      </div>
 
       <div className="mt-6">
         <h2 className="mb-3 text-sm font-semibold uppercase tracking-wide text-stone-500">Progress history</h2>

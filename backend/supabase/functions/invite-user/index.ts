@@ -20,8 +20,9 @@ Deno.serve(async (req) => {
   const admin = adminClient()
   const { data: profile } = await admin.from('profiles').select('role').eq('id', user.id).single()
   const callerRole = profile?.role as string | undefined
-  if (!callerRole || !['master_admin', 'admin', 'ppc'].includes(callerRole)) {
-    return json({ error: 'forbidden: admin or PPC only' }, 403)
+  const { data: canInvite } = await userClient.rpc('has_permission', { perm: 'users.invite' })
+  if (!callerRole || !canInvite) {
+    return json({ error: 'forbidden: users.invite permission required' }, 403)
   }
 
   let body: { email?: string; role?: string; department_id?: string | null }
