@@ -18,6 +18,7 @@ import { CalendarPage } from './pages/admin/CalendarPage'
 import { EscalationPage } from './pages/admin/EscalationPage'
 import { ActivityPage } from './pages/admin/ActivityPage'
 import { ArchivePage } from './pages/admin/ArchivePage'
+import { LogsPage } from './pages/admin/LogsPage'
 
 const queryClient = new QueryClient()
 
@@ -51,6 +52,7 @@ function App() {
                   <Route path="calendar" element={<CalendarPage />} />
                   <Route path="escalation" element={<EscalationPage />} />
                   <Route path="activity" element={<ActivityPage />} />
+                  <Route path="logs" element={<LogsPage />} />
                   <Route path="archive" element={<ArchivePage />} />
                 </Route>
               </Route>

@@ -2,26 +2,9 @@ import { useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { useMarkAllRead, useMarkRead, useNotificationsPage } from '../hooks/useNotifications'
 import type { NotificationType } from '../lib/types'
+import { TYPE_LABELS, TYPE_ORDER } from '../lib/notificationTypes'
 import { notificationVisual, ppcAssetUrl } from '../lib/ppcVisual'
 import { PpcFeedback } from '../components/PpcFeedback'
-
-const TYPE_LABELS: Record<NotificationType, string> = {
-  assigned: 'Assigned',
-  daily_digest: 'Daily digest',
-  task_reminder: 'Reminder',
-  escalation: 'Escalation',
-  mention: 'Mention',
-  progress_update: 'Progress',
-}
-
-const TYPE_ORDER: NotificationType[] = [
-  'assigned',
-  'task_reminder',
-  'escalation',
-  'daily_digest',
-  'mention',
-  'progress_update',
-]
 
 const PAGE_SIZE = 50
 

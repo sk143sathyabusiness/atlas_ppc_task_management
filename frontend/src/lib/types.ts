@@ -86,3 +86,18 @@ export interface WorkingCalendarRow {
   is_workday: boolean
   note: string | null
 }
+
+export interface NotificationLogRow extends AppNotification {
+  profiles: Pick<Profile, 'full_name' | 'email' | 'role' | 'department_id'> | null
+}
+
+export interface AuditLogRow {
+  id: string
+  actor_id: string | null
+  actor_email: string | null
+  action: string
+  entity: string
+  entity_id: string | null
+  details: Record<string, unknown>
+  created_at: string
+}

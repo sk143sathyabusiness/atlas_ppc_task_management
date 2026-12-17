@@ -3,10 +3,12 @@ import { TaskForm } from '../components/TaskForm'
 import { TaskTable } from '../components/TaskTable'
 import { DepartmentStatus } from '../components/DepartmentStatus'
 import { TeamSection } from '../components/TeamSection'
+import { RecentDispatches } from '../components/RecentDispatches'
 import { PpcFeedback } from '../components/PpcFeedback'
 import { useDepartments } from '../hooks/useDepartments'
 import { useProfile } from '../hooks/useProfile'
 import { useTasks } from '../hooks/useTasks'
+import { canAccessAdmin } from '../lib/roles'
 
 export function DashboardPage() {
   const { data: profile } = useProfile()
@@ -86,6 +88,12 @@ export function DashboardPage() {
       </section>
 
       <TeamSection />
+
+      {profile && canAccessAdmin(profile.role) && (
+        <div className="mb-8">
+          <RecentDispatches />
+        </div>
+      )}
 
       {isLoading && <PpcFeedback state="loading" compact />}
       {error && <PpcFeedback state="error" compact message={`Could not load tasks: ${error.message}`} />}

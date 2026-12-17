@@ -15,7 +15,7 @@ export interface NotifyInput {
 // Inserts one in-app notification and dispatches the external channels,
 // recording each channel outcome in the dispatch column.
 export async function notify(admin: SupabaseClient, input: NotifyInput): Promise<void> {
-  const dispatch: Record<string, string> = {}
+  const dispatch: Record<string, string> = { in_app: 'delivered' }
 
   if (input.email) {
     dispatch.email = await sendEmail({

@@ -11,6 +11,7 @@ const tabs = [
   { to: '/admin/calendar', label: 'Calendar' },
   { to: '/admin/escalation', label: 'Escalation' },
   { to: '/admin/activity', label: 'Activity' },
+  { to: '/admin/logs', label: 'Logs' },
   { to: '/admin/archive', label: 'Archive' },
 ]
 
