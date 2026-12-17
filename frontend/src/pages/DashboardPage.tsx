@@ -106,9 +106,7 @@ export function DashboardPage() {
 
       {isLoading && <PpcFeedback state="loading" compact />}
       {error && <PpcFeedback state="error" compact message={`Could not load tasks: ${error.message}`} />}
-      {tasks && tasks.length === 0 && (
-        <PpcFeedback state={departmentId || status ? 'empty' : 'all-clear'} compact />
-      )}
+      {tasks && tasks.length === 0 && <PpcFeedback state="empty" compact />}
       {tasks && tasks.length > 0 && <TaskTable tasks={tasks} />}
     </div>
   )
