@@ -1,6 +1,6 @@
 {
   "$schema": "node_modules/wrangler/config-schema.json",
-  "name": "atlas-ppc-task-management",
+  "name": "atlas-ppc-tasks-prod",
   "compatibility_date": "2026-12-16",
   "workers_dev": false,
   "assets": {
