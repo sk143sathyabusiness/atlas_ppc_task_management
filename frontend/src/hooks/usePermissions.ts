@@ -47,8 +47,30 @@ export function useMyPermissions() {
   }
 }
 
-export function useAllUserPermissions() {
-  return useQuery({
+// Every right that can only be used from inside the Admin area. Holding any
+// of them opens the area, not just the explicit admin.access right.
+const ADMIN_AREA_PERMISSIONS = [
+  'admin.access',
+  'permissions.manage',
+  'logs.view',
+  'users.invite',
+  'users.approve',
+  'users.role',
+  'users.remove',
+  'departments.manage',
+  'calendar.manage',
+  'escalation.manage',
+]
+
+export function useAdminAreaAccess() {
+  const { has, isLoading } = useMyPermissions()
+  return {
+    canEnterAdmin: ADMIN_AREA_PERMISSIONS.some((code) => has(code)),
+    isLoading,
+  }
+}
+
+export function useAllUserPermissions() {  return useQuery({
     queryKey: ['permissions', 'all'],
     queryFn: async (): Promise<UserPermission[]> => {
       const { data, error } = await supabase.from('user_permissions').select('*')

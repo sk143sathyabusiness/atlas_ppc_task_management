@@ -1,7 +1,7 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { BrowserRouter, Navigate, Route, Routes } from 'react-router-dom'
 import { AuthProvider, useAuth } from './hooks/useAuth'
-import { useMyPermissions } from './hooks/usePermissions'
+import { useAdminAreaAccess } from './hooks/usePermissions'
 import { ToastProvider } from './components/ToastStack'
 import { Layout } from './components/Layout'
 import { RequireAuth } from './components/RequireAuth'
@@ -25,10 +25,10 @@ const queryClient = new QueryClient()
 
 function AdminGate() {
   const { session } = useAuth()
-  const { has, isLoading } = useMyPermissions()
+  const { canEnterAdmin, isLoading } = useAdminAreaAccess()
   if (!session) return <Navigate to="/login" replace />
   if (isLoading) return null
-  if (!has('admin.access')) return <Navigate to="/" replace />
+  if (!canEnterAdmin) return <Navigate to="/" replace />
   return <AdminLayout />
 }
 
