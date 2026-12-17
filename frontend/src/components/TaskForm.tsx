@@ -75,7 +75,7 @@ export function TaskForm() {
           <label htmlFor="department_id" className={label}>Department</label>
           <select id="department_id" name="department_id" required className={input}>
             <option value="">Select…</option>
-            {departments?.map((d) => (
+            {departments?.filter((d) => d.is_assignable).map((d) => (
               <option key={d.id} value={d.id}>{d.name}</option>
             ))}
           </select>

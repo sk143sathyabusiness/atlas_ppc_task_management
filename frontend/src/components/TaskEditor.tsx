@@ -97,7 +97,7 @@ export function TaskEditor({ task, onDeleted }: { task: TaskWithDepartment; onDe
         <div>
           <label htmlFor="edit-department" className={label}>Department</label>
           <select id="edit-department" name="department_id" required defaultValue={task.department_id} className={input}>
-            {departments?.map((d) => (
+            {departments?.filter((d) => d.is_assignable).map((d) => (
               <option key={d.id} value={d.id}>{d.name}</option>
             ))}
           </select>

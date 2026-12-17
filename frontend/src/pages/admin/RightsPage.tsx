@@ -34,6 +34,7 @@ export function RightsPage() {
   const [selected, setSelected] = useState<string | null>(null)
   const [dragOver, setDragOver] = useState<string | null>(null)
   const [error, setError] = useState('')
+  const [flash, setFlash] = useState('')
   const [inviteOpen, setInviteOpen] = useState(false)
   const [inviteMsg, setInviteMsg] = useState<{ kind: 'ok' | 'err'; text: string } | null>(null)
 
@@ -67,6 +68,11 @@ export function RightsPage() {
       .sort((a, b) => ROLE_ORDER.indexOf(a.role) - ROLE_ORDER.indexOf(b.role) || a.email.localeCompare(b.email))
   }, [profiles, search, deptFilter])
 
+  function showFlash(text: string) {
+    setFlash(text)
+    setTimeout(() => setFlash((f) => (f === text ? '' : f)), 2500)
+  }
+
   function grantTo(userId: string, permission: string) {
     setError('')
     if (!canGrant(permission)) {
@@ -74,9 +80,19 @@ export function RightsPage() {
       return
     }
     if (grantsByUser.get(userId)?.includes(permission)) return
+    const target = profiles?.find((p) => p.id === userId)
+    const label = catalog?.find((c) => c.code === permission)?.label ?? permission
+    if (target && (catalog ?? []).some((c) => c.code === permission && c.default_roles.includes(target.role))) {
+      setError(`${target.email} already has "${label}" from their role.`)
+      setSelected(null)
+      return
+    }
     grant.mutate(
       { userId, permission },
-      { onError: (e) => setError(e instanceof Error ? e.message : 'Grant failed') },
+      {
+        onSuccess: () => showFlash(`Saved: granted "${label}".`),
+        onError: (e) => setError(e instanceof Error ? e.message : 'Grant failed'),
+      },
     )
     setSelected(null)
   }
@@ -87,9 +103,13 @@ export function RightsPage() {
       setError('Only the master admin can revoke this right.')
       return
     }
+    const label = catalog?.find((c) => c.code === permission)?.label ?? permission
     revoke.mutate(
       { userId, permission },
-      { onError: (e) => setError(e instanceof Error ? e.message : 'Revoke failed') },
+      {
+        onSuccess: () => showFlash(`Saved: revoked "${label}".`),
+        onError: (e) => setError(e instanceof Error ? e.message : 'Revoke failed'),
+      },
     )
   }
 
@@ -153,8 +173,8 @@ export function RightsPage() {
     <div className="max-w-6xl">
       <h1 className="mb-1 text-xl font-semibold tracking-tight">Rights</h1>
       <p className="mb-6 text-sm text-stone-500">
-        Drag a right onto a person to grant it, or select a right and click a person. Roles give their
-        default rights; grants add on top.
+        Drag a right onto a person to grant it, or select a right and click a person. Changes save
+        automatically. Roles give their default rights; grants add on top.
       </p>
 
       {canInvite && (
@@ -215,6 +235,7 @@ export function RightsPage() {
         </p>
       )}
       {error && <p className="mb-4 text-sm text-red-600">{error}</p>}
+      {flash && <p className="mb-4 text-sm font-medium text-emerald-700">{flash}</p>}
 
       <div className="grid gap-4 lg:grid-cols-[300px_1fr]">
         <aside className="space-y-4">
@@ -308,41 +329,50 @@ export function RightsPage() {
                     )}
                   </div>
 
-                  <div className="mt-2 flex flex-wrap items-center gap-1 pl-10">
-                    {defaults.map((code) => (
-                      <span
-                        key={code}
-                        className="rounded-full border border-stone-200 px-2 py-0.5 text-[11px] text-stone-500"
-                        title="From the role"
-                      >
-                        {catalog?.find((c) => c.code === code)?.label ?? code}
+                  <div className="mt-2 space-y-1 pl-10">
+                    <div className="flex flex-wrap items-center gap-1">
+                      <span className="w-14 shrink-0 text-[10px] font-semibold uppercase tracking-wide text-stone-400">
+                        Role
                       </span>
-                    ))}
-                    {granted.map((code) => (
-                      <span
-                        key={code}
-                        className="flex items-center gap-1 rounded-full bg-brand-100 px-2 py-0.5 text-[11px] font-medium text-brand-800"
-                        title="Granted on top of the role"
-                      >
-                        {catalog?.find((c) => c.code === code)?.label ?? code}
-                        {canGrant(code) && (
-                          <button
-                            type="button"
-                            onClick={(e) => {
-                              e.stopPropagation()
-                              revokeFrom(p.id, code)
-                            }}
-                            className="rounded-full text-brand-700 hover:text-red-600"
-                            aria-label={`Revoke ${code} from ${p.email}`}
-                          >
-                            ×
-                          </button>
-                        )}
+                      {defaults.map((code) => (
+                        <span
+                          key={code}
+                          className="rounded-full border border-stone-200 px-2 py-0.5 text-[11px] text-stone-500"
+                          title="From the role"
+                        >
+                          {catalog?.find((c) => c.code === code)?.label ?? code}
+                        </span>
+                      ))}
+                      {defaults.length === 0 && <span className="text-[11px] text-stone-400">none</span>}
+                    </div>
+                    <div className="flex flex-wrap items-center gap-1">
+                      <span className="w-14 shrink-0 text-[10px] font-semibold uppercase tracking-wide text-stone-400">
+                        Granted
                       </span>
-                    ))}
-                    {granted.length === 0 && defaults.length === 0 && (
-                      <span className="text-[11px] text-stone-400">No rights</span>
-                    )}
+                      {granted.map((code) => (
+                        <span
+                          key={code}
+                          className="flex items-center gap-1 rounded-full bg-brand-100 px-2 py-0.5 text-[11px] font-medium text-brand-800"
+                          title="Granted on top of the role"
+                        >
+                          {catalog?.find((c) => c.code === code)?.label ?? code}
+                          {canGrant(code) && (
+                            <button
+                              type="button"
+                              onClick={(e) => {
+                                e.stopPropagation()
+                                revokeFrom(p.id, code)
+                              }}
+                              className="rounded-full text-brand-700 hover:text-red-600"
+                              aria-label={`Revoke ${code} from ${p.email}`}
+                            >
+                              ×
+                            </button>
+                          )}
+                        </span>
+                      ))}
+                      {granted.length === 0 && <span className="text-[11px] text-stone-400">none</span>}
+                    </div>
                   </div>
                 </li>
               )

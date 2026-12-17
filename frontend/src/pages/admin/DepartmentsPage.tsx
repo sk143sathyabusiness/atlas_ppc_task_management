@@ -90,9 +90,29 @@ export function DepartmentsPage() {
                   <span className="font-medium text-stone-900">{d.name}</span>
                   <span className="rounded-full bg-stone-100 px-2 py-0.5 text-xs text-stone-600">{d.code}</span>
                   <span className="text-sm tabular-nums text-stone-500">{d.daily_capacity_units} units/day</span>
+                  {!d.is_assignable && (
+                    <span className="rounded-full bg-violet-100 px-2 py-0.5 text-xs font-medium text-violet-800">
+                      team only
+                    </span>
+                  )}
                   <div className="ml-auto flex gap-2">
                     {canManage && (
                       <>
+                        <button
+                          type="button"
+                          onClick={() =>
+                            upsert.mutate({
+                              id: d.id,
+                              name: d.name,
+                              code: d.code,
+                              daily_capacity_units: d.daily_capacity_units,
+                              is_assignable: !d.is_assignable,
+                            })
+                          }
+                          className="rounded-lg border border-stone-300 px-3 py-1 text-sm text-stone-700 hover:bg-stone-100"
+                        >
+                          {d.is_assignable ? 'Make team-only' : 'Allow tasks'}
+                        </button>
                         <button type="button" onClick={() => setEditing(d.id)} className="rounded-lg border border-stone-300 px-3 py-1 text-sm text-stone-700 hover:bg-stone-100">Edit</button>
                         <button
                           type="button"

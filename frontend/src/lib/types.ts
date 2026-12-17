@@ -24,6 +24,7 @@ export interface Department {
   name: string
   code: string
   daily_capacity_units: number
+  is_assignable: boolean
   created_at: string
 }
 
