@@ -16,7 +16,7 @@ export function useProfiles() {
 export function useAddUser() {
   const qc = useQueryClient()
   return useMutation({
-    mutationFn: async (input: { email: string; role: UserRole; department_id: string | null; full_name?: string }) => {
+    mutationFn: async (input: { email: string; role: UserRole; department_id: string | null; full_name?: string; password?: string }) => {
       const { data, error } = await supabase.functions.invoke('add-user', { body: input })
       if (error) throw error
       if (data?.error) throw new Error(data.error)

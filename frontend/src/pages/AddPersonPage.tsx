@@ -23,12 +23,23 @@ export function AddPersonPage() {
     setMessage(null)
     const form = e.currentTarget
     const fd = new FormData(form)
+    const password = String(fd.get('password') ?? '')
+    const passwordConfirm = String(fd.get('password_confirm') ?? '')
+    if (password && password.length < 8) {
+      setMessage({ kind: 'err', text: 'Password must be at least 8 characters.' })
+      return
+    }
+    if (password !== passwordConfirm) {
+      setMessage({ kind: 'err', text: 'Passwords do not match.' })
+      return
+    }
     try {
       const result = await add.mutateAsync({
         email: String(fd.get('email')),
         role: String(fd.get('role')) as UserRole,
         department_id: (fd.get('department_id') as string) || null,
         full_name: String(fd.get('full_name') ?? '').trim() || undefined,
+        password: password || undefined,
       })
       const pendingNote = (result as { status?: string } | undefined)?.status === 'pending' ? ' - waiting for approval' : ''
       setMessage({ kind: 'ok', text: `Added ${fd.get('email')}${pendingNote}` })
@@ -99,6 +110,32 @@ export function AddPersonPage() {
             )}
           </div>
         </div>
+        <div className="grid gap-3 sm:grid-cols-2">
+          <div>
+            <label htmlFor="add-password" className="block text-sm font-medium text-stone-800">Password</label>
+            <input
+              id="add-password"
+              name="password"
+              type="password"
+              minLength={8}
+              autoComplete="new-password"
+              placeholder="Optional - empty = magic link"
+              className={input}
+            />
+          </div>
+          <div>
+            <label htmlFor="add-password-confirm" className="block text-sm font-medium text-stone-800">Confirm password</label>
+            <input
+              id="add-password-confirm"
+              name="password_confirm"
+              type="password"
+              minLength={8}
+              autoComplete="new-password"
+              placeholder="Repeat the password"
+              className={input}
+            />
+          </div>
+        </div>
         <div>
           <button
             type="submit"
@@ -118,7 +155,7 @@ export function AddPersonPage() {
         {has('users.approve')
           ? 'People you add are approved immediately because you can approve accounts.'
           : 'People you add wait for approval by an admin or management before they can sign in.'}{' '}
-        They sign in with a magic link or Google.
+        With a password they can sign in right away; without one they use a magic link or Google.
         {me?.role === 'hod' && ' As a department head you add members to your own department only.'}
       </p>
     </div>

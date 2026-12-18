@@ -51,7 +51,7 @@ export function Layout() {
           </nav>
           <div className="ml-auto flex items-center gap-3">
             <NotificationBell />
-            <span className="hidden text-sm text-stone-600 sm:block">{profile?.full_name ?? profile?.email}</span>
+            <NavLink to="/account" className="hidden text-sm text-stone-600 hover:text-stone-900 sm:block">{profile?.full_name ?? profile?.email}</NavLink>
             <button
               type="button"
               onClick={async () => {

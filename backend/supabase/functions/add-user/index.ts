@@ -34,13 +34,18 @@ Deno.serve(async (req) => {
   }
   const { data: canApprove } = await userClient.rpc('has_permission', { perm: 'users.approve' })
 
-  let body: { email?: string; role?: string; department_id?: string | null; full_name?: string }
+  let body: { email?: string; role?: string; department_id?: string | null; full_name?: string; password?: string }
   try {
     body = await req.json()
   } catch {
     return json({ error: 'invalid JSON body' }, 400)
   }
   if (!body.email) return json({ error: 'email is required' }, 400)
+
+  const password = body.password?.trim() || undefined
+  if (password !== undefined && password.length < 8) {
+    return json({ error: 'password must be at least 8 characters' }, 400)
+  }
 
   const assignable: Record<string, string[]> = {
     master_admin: ['master_admin', 'admin', 'ppc', 'management', 'hod', 'member'],
@@ -68,6 +73,7 @@ Deno.serve(async (req) => {
   const { data, error } = await admin.auth.admin.createUser({
     email: body.email,
     email_confirm: true,
+    ...(password ? { password } : {}),
     ...(fullName ? { user_metadata: { full_name: fullName } } : {}),
   })
   if (error) return json({ error: error.message }, 400)
