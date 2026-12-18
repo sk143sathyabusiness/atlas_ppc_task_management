@@ -1,7 +1,7 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { BrowserRouter, Navigate, Route, Routes } from 'react-router-dom'
 import { AuthProvider, useAuth } from './hooks/useAuth'
-import { useAdminAreaAccess } from './hooks/usePermissions'
+import { useAdminAreaAccess, useMyPermissions } from './hooks/usePermissions'
 import { ToastProvider } from './components/ToastStack'
 import { Layout } from './components/Layout'
 import { RequireAuth } from './components/RequireAuth'
@@ -32,6 +32,12 @@ function AdminGate() {
   return <AdminLayout />
 }
 
+function AdminHome() {
+  const { has, isLoading } = useMyPermissions()
+  if (isLoading) return null
+  return has('admin.access') ? <OverviewPage /> : <Navigate to="/admin/users" replace />
+}
+
 function App() {
   return (
     <QueryClientProvider client={queryClient}>
@@ -47,7 +53,7 @@ function App() {
                 <Route path="/insights" element={<InsightsPage />} />
                 <Route path="/notifications" element={<NotificationsPage />} />
                 <Route path="/admin" element={<AdminGate />}>
-                  <Route index element={<OverviewPage />} />
+                  <Route index element={<AdminHome />} />
                   <Route path="users" element={<UsersPage />} />
                   <Route path="departments" element={<DepartmentsPage />} />
                   <Route path="calendar" element={<CalendarPage />} />

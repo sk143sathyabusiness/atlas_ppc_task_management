@@ -21,10 +21,13 @@ export function useMyPermissions() {
   const { data: profile, isLoading: profileLoading } = useProfile()
   const { data: catalog, isLoading: catalogLoading } = usePermissionCatalog()
   const { data: grants, isLoading: grantsLoading } = useQuery({
-    queryKey: ['permissions', 'mine'],
+    queryKey: ['permissions', 'mine', profile?.id],
     enabled: !!profile,
     queryFn: async (): Promise<string[]> => {
-      const { data, error } = await supabase.from('user_permissions').select('permission')
+      const { data, error } = await supabase
+        .from('user_permissions')
+        .select('permission')
+        .eq('user_id', profile!.id)
       if (error) throw error
       return (data ?? []).map((r) => r.permission as string)
     },

@@ -7,16 +7,21 @@ const tabClass = ({ isActive }: { isActive: boolean }) =>
 
 export function AdminLayout() {
   const { has } = useMyPermissions()
+  const peopleRights = ['users.add', 'users.approve', 'users.role', 'users.department', 'users.remove'].some((c) => has(c))
   const tabs = [
-    { to: '/admin', label: 'Overview', end: true },
-    { to: '/admin/users', label: 'Users' },
-    { to: '/admin/departments', label: 'Departments' },
-    { to: '/admin/calendar', label: 'Calendar' },
-    { to: '/admin/escalation', label: 'Escalation' },
-    { to: '/admin/activity', label: 'Activity' },
+    ...(has('admin.access') ? [
+      { to: '/admin', label: 'Overview', end: true },
+    ] : []),
+    ...(peopleRights ? [{ to: '/admin/users', label: 'Users' }] : []),
+    ...(has('departments.manage') ? [{ to: '/admin/departments', label: 'Departments' }] : []),
+    ...(has('calendar.manage') ? [{ to: '/admin/calendar', label: 'Calendar' }] : []),
+    ...(has('escalation.manage') ? [{ to: '/admin/escalation', label: 'Escalation' }] : []),
+    ...(has('admin.access') ? [
+      { to: '/admin/activity', label: 'Activity' },
+    ] : []),
     ...(has('logs.view') ? [{ to: '/admin/logs', label: 'Logs' }] : []),
     ...(has('permissions.manage') ? [{ to: '/admin/rights', label: 'Rights' }] : []),
-    { to: '/admin/archive', label: 'Archive' },
+    ...(has('admin.access') ? [{ to: '/admin/archive', label: 'Archive' }] : []),
   ]
 
   return (
