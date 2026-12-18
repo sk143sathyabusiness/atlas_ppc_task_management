@@ -13,11 +13,11 @@ export function useProfiles() {
   })
 }
 
-export function useInviteUser() {
+export function useAddUser() {
   const qc = useQueryClient()
   return useMutation({
-    mutationFn: async (input: { email: string; role: UserRole; department_id: string | null }) => {
-      const { data, error } = await supabase.functions.invoke('invite-user', { body: input })
+    mutationFn: async (input: { email: string; role: UserRole; department_id: string | null; full_name?: string }) => {
+      const { data, error } = await supabase.functions.invoke('add-user', { body: input })
       if (error) throw error
       if (data?.error) throw new Error(data.error)
       return data

@@ -130,19 +130,71 @@ In the dashboard (Edge Functions → Schedules) create:
 
 Cron calls must send the service role key as the `Authorization` header; the functions reject anything else.
 
-## Roles
+## Roles and access roadmap
 
 Hierarchy: `master_admin` > `admin` > `ppc` > `management` / `hod` / `member`.
 
-- `master_admin` – full control over everything, including removing users
-- `admin` – approves accounts, assigns roles, manages people
-- `ppc` – creates/assigns tasks, manages departments, calendar, escalation rules
-- `management` – oversight across departments, receives escalations
-- `hod` – leads one department; new tasks are routed to them first
-- `member` – works on tasks and reports progress
+### 1. Roles are the baseline
 
-Beyond the role defaults, individual rights can be granted per person on the
-Rights page (Admin → Rights).
+Every role comes with default rights. Master admin always holds everything.
+
+| Role | Typical job | Default rights |
+| --- | --- | --- |
+| `master_admin` | Owner | Everything, including removing people |
+| `admin` | Account control | All task/department/calendar/escalation/logs/rights rights, adds & approves people, changes roles |
+| `ppc` | Planning team | Creates/edits/cancels tasks, adds people, assigns departments |
+| `management` | Oversight | Enters Admin, approves accounts, manages rights, receives escalations |
+| `hod` | Department head | Adds members to their own department, reports progress; gets new-task notifications first |
+| `member` | Production team | Reports progress, mentions people |
+
+### 2. Rights are per-person extras
+
+- Admin → **Rights** grants extra rights on top of a role (drag a chip onto a person, or select-then-click).
+- Grants are **additive**: the role baseline stays; you cannot take a role right away by revoking.
+- To reduce someone's access: change their role, suspend them, or don't grant more.
+- The two most sensitive rights (`Remove users`, `Manage rights`) can only be granted by a master admin.
+
+### 3. Which right opens which Admin page
+
+| Admin page | Needs |
+| --- | --- |
+| Overview, Activity, Archive | `admin.access` |
+| Users | any people right (`Add people`, `Approve accounts`, `Change roles`, `Assign departments`, `Remove people`) |
+| Departments | `Manage departments` |
+| Calendar | `Manage calendar` |
+| Escalation | `Manage escalation` |
+| Logs | `View logs` |
+| Rights | `Manage rights` |
+
+People with people rights but no `admin.access` see the same user management on
+the **People** page in the top bar instead of the Admin area.
+
+### 4. Managing people
+
+| Action | Right | Default holders | Limits |
+| --- | --- | --- | --- |
+| Add a person | `users.add` | master admin, admin, PPC, HOD | HOD: own department, member role only · PPC: HOD/member · Admin: any role |
+| Approve / reject / suspend | `users.approve` | master admin, admin, management | People added by non-approvers are `pending` until approved |
+| Change a role | `users.role` | master admin, admin | |
+| Assign a department | `users.department` | master admin, admin, PPC | |
+| Remove a person | `users.remove` | master admin only | |
+
+### 5. Task flow
+
+- PPC (or admin) creates a task and picks the **department** - the department's
+  **HOD** is notified; if the department has no HOD, all its members are.
+- The HOD's team does the entry: every progress report is recorded with the
+  reporter's name (task history + "last entry by" line + notification text).
+- Reminders and escalations continue until the reported quantity reaches the target.
+- Departments marked **team only** (like PPC) never receive tasks.
+
+### 6. Where to click
+
+- Add a person: **People** (PPC/HOD) or **Admin → Users** (admins) - or the **Add person** button on Rights.
+- Grant rights or pages: **Admin → Rights** → per-person card, `Pages` row for page access, `Granted` row for individual rights.
+- Approve someone: **Admin → Users → Waiting for approval**.
+- See what was sent where: **Admin → Logs** (dispatch channels + audit trail).
+
 
 ## Deployment
 

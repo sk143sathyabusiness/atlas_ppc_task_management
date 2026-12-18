@@ -1,7 +1,7 @@
 import { useMemo, useState, type DragEvent, type FormEvent } from 'react'
 import { useDepartments } from '../../hooks/useDepartments'
 import { useProfile } from '../../hooks/useProfile'
-import { useInviteUser, useProfiles, useUpdateProfile } from '../../hooks/useProfiles'
+import { useAddUser, useProfiles, useUpdateProfile } from '../../hooks/useProfiles'
 import {
   useAllUserPermissions,
   useGrantPermission,
@@ -38,7 +38,7 @@ export function RightsPage() {
   const { has } = useMyPermissions()
   const grant = useGrantPermission()
   const revoke = useRevokePermission()
-  const invite = useInviteUser()
+  const addUser = useAddUser()
   const update = useUpdateProfile()
 
   const [search, setSearch] = useState('')
@@ -138,12 +138,12 @@ export function RightsPage() {
     const form = e.currentTarget
     const fd = new FormData(form)
     try {
-      await invite.mutateAsync({
+      await addUser.mutateAsync({
         email: String(fd.get('email')),
         role: String(fd.get('role')) as UserRole,
         department_id: (fd.get('department_id') as string) || null,
       })
-      setInviteMsg({ kind: 'ok', text: `Invite sent to ${fd.get('email')}` })
+      setInviteMsg({ kind: 'ok', text: `Added ${fd.get('email')}` })
       form.reset()
     } catch (err) {
       setInviteMsg({ kind: 'err', text: err instanceof Error ? err.message : 'Invite failed' })
@@ -228,10 +228,10 @@ export function RightsPage() {
               <div className="flex items-end">
                 <button
                   type="submit"
-                  disabled={invite.isPending || assignable.length === 0}
+                  disabled={addUser.isPending || assignable.length === 0}
                   className="rounded-lg bg-stone-900 px-4 py-2 text-sm font-medium text-white transition hover:bg-stone-800 active:scale-[0.98] disabled:opacity-60"
                 >
-                  {invite.isPending ? 'Sending…' : 'Invite'}
+                  {addUser.isPending ? 'Adding…' : 'Add person'}
                 </button>
               </div>
             </form>

@@ -1,6 +1,6 @@
 import { useState, type FormEvent } from 'react'
 import { useDepartments } from '../../hooks/useDepartments'
-import { useDeleteUser, useInviteUser, useProfiles, useUpdateProfile } from '../../hooks/useProfiles'
+import { useDeleteUser, useAddUser, useProfiles, useUpdateProfile } from '../../hooks/useProfiles'
 import { useProfile } from '../../hooks/useProfile'
 import { useMyPermissions } from '../../hooks/usePermissions'
 import { assignableRoles, ROLE_BADGES, ROLE_LABELS } from '../../lib/roles'
@@ -20,28 +20,29 @@ export function UsersPage() {
   const { has } = useMyPermissions()
   const { data: profiles, isLoading } = useProfiles()
   const { data: departments } = useDepartments()
-  const invite = useInviteUser()
+  const addUser = useAddUser()
   const update = useUpdateProfile()
   const remove = useDeleteUser()
   const [message, setMessage] = useState<{ kind: 'ok' | 'err'; text: string } | null>(null)
   const roles = me ? assignableRoles(me.role) : []
 
-  async function onInvite(e: FormEvent<HTMLFormElement>) {
+  async function onAdd(e: FormEvent<HTMLFormElement>) {
     e.preventDefault()
     setMessage(null)
     const form = e.currentTarget
     const fd = new FormData(form)
     try {
-      const result = await invite.mutateAsync({
+      const result = await addUser.mutateAsync({
         email: String(fd.get('email')),
         role: String(fd.get('role')) as UserRole,
         department_id: (fd.get('department_id') as string) || null,
+        full_name: String(fd.get('full_name') ?? '').trim() || undefined,
       })
       const pendingNote = (result as { status?: string } | undefined)?.status === 'pending' ? ' - waiting for approval' : ''
-      setMessage({ kind: 'ok', text: `Invite sent to ${fd.get('email')}${pendingNote}` })
+      setMessage({ kind: 'ok', text: `Added ${fd.get('email')}${pendingNote}` })
       form.reset()
     } catch (err) {
-      setMessage({ kind: 'err', text: err instanceof Error ? err.message : 'Invite failed' })
+      setMessage({ kind: 'err', text: err instanceof Error ? err.message : 'Could not add person' })
     }
   }
 
@@ -51,11 +52,15 @@ export function UsersPage() {
     <div className="max-w-5xl">
       <h1 className="mb-1 text-xl font-semibold tracking-tight">Users & roles</h1>
       <p className="mb-6 text-sm text-stone-500">
-        Invite people, approve new accounts and set roles. You can assign: {roles.map((r) => ROLE_LABELS[r]).join(', ') || 'nothing'}.
+        Add people, approve new accounts and set roles. You can assign: {roles.map((r) => ROLE_LABELS[r]).join(', ') || 'nothing'}.
       </p>
 
       {has('users.add') && (
-      <form onSubmit={onInvite} className="mb-6 grid gap-3 rounded-lg border border-stone-200 bg-white p-5 shadow-sm sm:grid-cols-[1fr_10rem_12rem_auto]">
+      <form onSubmit={onAdd} className="mb-6 grid gap-3 rounded-lg border border-stone-200 bg-white p-5 shadow-sm sm:grid-cols-2 lg:grid-cols-[1fr_1fr_10rem_12rem_auto]">
+        <div>
+          <label htmlFor="invite-name" className="block text-sm font-medium text-stone-800">Full name</label>
+          <input id="invite-name" name="full_name" placeholder="Ramesh Kumar" className={input} />
+        </div>
         <div>
           <label htmlFor="invite-email" className="block text-sm font-medium text-stone-800">Email</label>
           <input id="invite-email" name="email" type="email" required placeholder="name@factory.com" className={input} />
@@ -86,10 +91,10 @@ export function UsersPage() {
         <div className="flex items-end">
           <button
             type="submit"
-            disabled={invite.isPending || roles.length === 0}
+            disabled={addUser.isPending || roles.length === 0}
             className="rounded-lg bg-stone-900 px-4 py-2 text-sm font-medium text-white transition hover:bg-stone-800 active:scale-[0.98] disabled:opacity-60"
           >
-            {invite.isPending ? 'Sending…' : 'Invite'}
+            {addUser.isPending ? 'Adding…' : 'Add person'}
           </button>
         </div>
       </form>
@@ -99,6 +104,7 @@ export function UsersPage() {
           {has('users.approve')
             ? 'People you add are approved immediately because you can approve accounts.'
             : 'People you add wait for approval by an admin or management before they can sign in.'}
+          {' '}They sign in with a magic link or Google.
           {me?.role === 'hod' && ' As a department head you add members to your own department only.'}
         </p>
       )}
