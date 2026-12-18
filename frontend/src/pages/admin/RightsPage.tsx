@@ -39,7 +39,7 @@ export function RightsPage() {
   const [inviteMsg, setInviteMsg] = useState<{ kind: 'ok' | 'err'; text: string } | null>(null)
 
   const canManage = has('permissions.manage')
-  const canInvite = has('users.invite')
+  const canInvite = has('users.add')
   const canApprove = has('users.approve')
   const isMaster = me?.role === 'master_admin'
   const canGrant = (code: string) => canManage && (isMaster || !SENSITIVE.includes(code))

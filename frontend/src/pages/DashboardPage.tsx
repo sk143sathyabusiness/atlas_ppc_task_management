@@ -2,7 +2,6 @@ import { useState } from 'react'
 import { TaskForm } from '../components/TaskForm'
 import { TaskTable } from '../components/TaskTable'
 import { DepartmentStatus } from '../components/DepartmentStatus'
-import { TeamSection } from '../components/TeamSection'
 import { RecentDispatches } from '../components/RecentDispatches'
 import { PpcFeedback } from '../components/PpcFeedback'
 import { useDepartments } from '../hooks/useDepartments'
@@ -95,8 +94,6 @@ export function DashboardPage() {
         <h2 className="mb-3 text-sm font-semibold uppercase tracking-wide text-stone-500">Department status</h2>
         <DepartmentStatus />
       </section>
-
-      <TeamSection />
 
       {has('admin.access') && (
         <div className="mb-8">

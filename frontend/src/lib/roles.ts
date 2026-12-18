@@ -24,7 +24,7 @@ const ASSIGNABLE: Record<UserRole, UserRole[]> = {
   admin: ['ppc', 'management', 'hod', 'member'],
   ppc: ['hod', 'member'],
   management: [],
-  hod: [],
+  hod: ['member'],
   member: [],
 }
 

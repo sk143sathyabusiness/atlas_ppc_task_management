@@ -2,7 +2,9 @@ import { createClient } from 'npm:@supabase/supabase-js@2'
 import { adminClient } from '../_shared/supabase.ts'
 import { corsHeaders, json } from '../_shared/http.ts'
 
-// Invites a user by email (PPC only). Body: { email, role?, department_id? }
+// Adds a person by email. Body: { email, role?, department_id? }
+// Requires users.add. Accounts are only auto-approved when the caller can
+// also approve (users.approve); otherwise they wait for approval.
 Deno.serve(async (req) => {
   if (req.method === 'OPTIONS') return new Response('ok', { headers: corsHeaders })
 
@@ -18,12 +20,18 @@ Deno.serve(async (req) => {
   if (!user) return json({ error: 'unauthorized' }, 401)
 
   const admin = adminClient()
-  const { data: profile } = await admin.from('profiles').select('role').eq('id', user.id).single()
+  const { data: profile } = await admin
+    .from('profiles')
+    .select('role, department_id')
+    .eq('id', user.id)
+    .single()
   const callerRole = profile?.role as string | undefined
-  const { data: canInvite } = await userClient.rpc('has_permission', { perm: 'users.invite' })
-  if (!callerRole || !canInvite) {
-    return json({ error: 'forbidden: users.invite permission required' }, 403)
+
+  const { data: canAdd } = await userClient.rpc('has_permission', { perm: 'users.add' })
+  if (!callerRole || !canAdd) {
+    return json({ error: 'forbidden: users.add permission required' }, 403)
   }
+  const { data: canApprove } = await userClient.rpc('has_permission', { perm: 'users.approve' })
 
   let body: { email?: string; role?: string; department_id?: string | null }
   try {
@@ -37,10 +45,21 @@ Deno.serve(async (req) => {
     master_admin: ['master_admin', 'admin', 'ppc', 'management', 'hod', 'member'],
     admin: ['ppc', 'management', 'hod', 'member'],
     ppc: ['hod', 'member'],
+    hod: ['member'],
   }
   const role = body.role ?? 'member'
-  if (!assignable[callerRole].includes(role)) {
+  if (!(assignable[callerRole] ?? []).includes(role)) {
     return json({ error: `forbidden: ${callerRole} cannot assign role ${role}` }, 403)
+  }
+
+  // HODs may only add members into their own department.
+  let departmentId = body.department_id ?? null
+  if (callerRole === 'hod') {
+    if (!profile?.department_id) return json({ error: 'your account has no department' }, 400)
+    if (body.department_id && body.department_id !== profile.department_id) {
+      return json({ error: 'HODs can only add members to their own department' }, 403)
+    }
+    departmentId = profile.department_id
   }
 
   const siteUrl = Deno.env.get('SITE_URL') ?? 'http://localhost:5173'
@@ -49,17 +68,14 @@ Deno.serve(async (req) => {
   })
   if (error) return json({ error: error.message }, 400)
 
+  const status = canApprove ? 'approved' : 'pending'
   if (data.user) {
     const { error: updateError } = await admin
       .from('profiles')
-      .update({
-        role,
-        status: 'approved',
-        ...(body.department_id !== undefined ? { department_id: body.department_id } : {}),
-      })
+      .update({ role, status, department_id: departmentId })
       .eq('id', data.user.id)
     if (updateError) return json({ error: updateError.message, invited: body.email }, 500)
   }
 
-  return json({ invited: body.email })
+  return json({ invited: body.email, status })
 })

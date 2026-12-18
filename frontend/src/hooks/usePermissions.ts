@@ -53,7 +53,7 @@ const ADMIN_AREA_PERMISSIONS = [
   'admin.access',
   'permissions.manage',
   'logs.view',
-  'users.invite',
+  'users.add',
   'users.approve',
   'users.role',
   'users.remove',

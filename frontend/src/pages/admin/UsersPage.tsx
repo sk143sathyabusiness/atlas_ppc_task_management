@@ -31,12 +31,13 @@ export function UsersPage() {
     setMessage(null)
     const fd = new FormData(e.currentTarget)
     try {
-      await invite.mutateAsync({
+      const result = await invite.mutateAsync({
         email: String(fd.get('email')),
         role: String(fd.get('role')) as UserRole,
         department_id: (fd.get('department_id') as string) || null,
       })
-      setMessage({ kind: 'ok', text: `Invite sent to ${fd.get('email')}` })
+      const pendingNote = (result as { status?: string } | undefined)?.status === 'pending' ? ' - waiting for approval' : ''
+      setMessage({ kind: 'ok', text: `Invite sent to ${fd.get('email')}${pendingNote}` })
       e.currentTarget.reset()
     } catch (err) {
       setMessage({ kind: 'err', text: err instanceof Error ? err.message : 'Invite failed' })
@@ -52,7 +53,7 @@ export function UsersPage() {
         Invite people, approve new accounts and set roles. You can assign: {roles.map((r) => ROLE_LABELS[r]).join(', ') || 'nothing'}.
       </p>
 
-      {has('users.invite') && (
+      {has('users.add') && (
       <form onSubmit={onInvite} className="mb-6 grid gap-3 rounded-lg border border-stone-200 bg-white p-5 shadow-sm sm:grid-cols-[1fr_10rem_12rem_auto]">
         <div>
           <label htmlFor="invite-email" className="block text-sm font-medium text-stone-800">Email</label>
@@ -68,12 +69,18 @@ export function UsersPage() {
         </div>
         <div>
           <label htmlFor="invite-dept" className="block text-sm font-medium text-stone-800">Department</label>
-          <select id="invite-dept" name="department_id" className={input}>
-            <option value="">None</option>
-            {departments?.map((d) => (
-              <option key={d.id} value={d.id}>{d.name}</option>
-            ))}
-          </select>
+          {me?.role === 'hod' ? (
+            <select id="invite-dept" name="department_id" className={input} disabled defaultValue={me.department_id ?? ''}>
+              <option value={me.department_id ?? ''}>{departments?.find((d) => d.id === me.department_id)?.name ?? 'Your department'}</option>
+            </select>
+          ) : (
+            <select id="invite-dept" name="department_id" className={input}>
+              <option value="">None</option>
+              {departments?.map((d) => (
+                <option key={d.id} value={d.id}>{d.name}</option>
+              ))}
+            </select>
+          )}
         </div>
         <div className="flex items-end">
           <button
@@ -85,6 +92,14 @@ export function UsersPage() {
           </button>
         </div>
       </form>
+      )}
+      {has('users.add') && (
+        <p className="mb-6 text-xs text-stone-500">
+          {has('users.approve')
+            ? 'People you add are approved immediately because you can approve accounts.'
+            : 'People you add wait for approval by an admin or management before they can sign in.'}
+          {me?.role === 'hod' && ' As a department head you add members to your own department only.'}
+        </p>
       )}
 
       {message && (

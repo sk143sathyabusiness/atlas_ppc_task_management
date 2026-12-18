@@ -80,6 +80,16 @@ export function TaskDetailPage() {
 
       <div className="mt-6">
         <ProgressEditor task={task} />
+        {history && history.length > 0 && (
+          <p className="mt-2 text-xs text-stone-500">
+            Last entry by{' '}
+            <span className="font-medium text-stone-700">
+              {history[0].profiles?.full_name ?? history[0].profiles?.email ?? 'someone'}
+            </span>{' '}
+            · {new Date(history[0].created_at).toLocaleString('en-IN', { timeZone: 'Asia/Kolkata' })} (+
+            {history[0].delta_units} units)
+          </p>
+        )}
       </div>
 
       <div className="mt-6 space-y-4">
