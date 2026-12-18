@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import { Link } from 'react-router-dom'
 import { TaskForm } from '../components/TaskForm'
 import { TaskTable } from '../components/TaskTable'
 import { DepartmentStatus } from '../components/DepartmentStatus'
@@ -14,6 +15,9 @@ export function DashboardPage() {
   const { data: departments } = useDepartments()
   const [departmentId, setDepartmentId] = useState('')
   const [status, setStatus] = useState('')
+  const [showPasswordHint, setShowPasswordHint] = useState(
+    () => localStorage.getItem('atlas-password-hint-dismissed') !== '1',
+  )
   const { data: tasks, isLoading, error } = useTasks({ departmentId: departmentId || undefined, status: status || undefined })
 
   const today = new Date().toISOString().slice(0, 10)
@@ -35,6 +39,24 @@ export function DashboardPage() {
         <h1 className="text-xl font-semibold tracking-tight">Production tasks</h1>
         <p className="mt-0.5 text-sm text-white/85">Everything assigned across departments.</p>
       </div>
+
+      {showPasswordHint && (
+        <div className="animate-rise animate-rise-1 mb-4 flex flex-wrap items-center gap-x-3 gap-y-1 rounded-lg border border-brand-200 bg-brand-50 px-4 py-2.5 text-sm text-brand-900">
+          <span>Want to change your password? Click your profile name (top right) → Account.</span>
+          <Link to="/account" className="font-medium underline">Open account</Link>
+          <button
+            type="button"
+            onClick={() => {
+              localStorage.setItem('atlas-password-hint-dismissed', '1')
+              setShowPasswordHint(false)
+            }}
+            className="ml-auto rounded-lg px-2 py-0.5 text-brand-700 transition hover:bg-brand-100"
+            aria-label="Dismiss password hint"
+          >
+            ×
+          </button>
+        </div>
+      )}
 
       <div className="mb-6 flex flex-wrap items-center gap-2">
         <select

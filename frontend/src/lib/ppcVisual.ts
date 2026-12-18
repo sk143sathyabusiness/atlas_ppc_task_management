@@ -16,6 +16,8 @@ export function notificationVisual(type: NotificationType): PpcState {
       return 'at-risk'
     case 'progress_update':
       return 'progress-saved'
+    case 'security':
+      return 'reminder'
     default:
       return 'in-progress'
   }

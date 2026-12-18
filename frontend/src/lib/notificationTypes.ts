@@ -7,6 +7,7 @@ export const TYPE_LABELS: Record<NotificationType, string> = {
   escalation: 'Escalation',
   mention: 'Mention',
   progress_update: 'Progress',
+  security: 'Security',
 }
 
 export const TYPE_ORDER: NotificationType[] = [
@@ -16,4 +17,5 @@ export const TYPE_ORDER: NotificationType[] = [
   'daily_digest',
   'mention',
   'progress_update',
+  'security',
 ]

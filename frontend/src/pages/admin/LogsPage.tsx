@@ -20,18 +20,24 @@ const CHANNEL_OPTIONS: { value: ChannelFilter; label: string }[] = [
   { value: 'whatsapp', label: 'WhatsApp sent' },
 ]
 
-const ENTITY_OPTIONS = ['all', 'departments', 'profiles', 'tasks'] as const
+const ENTITY_OPTIONS = ['all', 'departments', 'profiles', 'tasks', 'auth_user', 'user_permission'] as const
 
 const ACTION_STYLES: Record<string, string> = {
   insert: 'bg-emerald-100 text-emerald-800',
   update: 'bg-amber-100 text-amber-800',
   delete: 'bg-red-100 text-red-700',
+  grant: 'bg-sky-100 text-sky-800',
+  revoke: 'bg-stone-200 text-stone-700',
+  password_changed: 'bg-violet-100 text-violet-800',
 }
 
 const ACTION_LABELS: Record<string, string> = {
   insert: 'created',
   update: 'updated',
   delete: 'deleted',
+  grant: 'granted',
+  revoke: 'revoked',
+  password_changed: 'password',
 }
 
 function valueText(v: unknown): string {
@@ -41,7 +47,13 @@ function valueText(v: unknown): string {
 }
 
 function auditLine(row: AuditLogRow): string {
-  const details = row.details as { new?: Record<string, unknown>; old?: Record<string, unknown> }
+  const details = row.details as { new?: Record<string, unknown>; old?: Record<string, unknown>; account?: string; changed_by?: string; permission?: string; target_user?: string }
+  if (row.action === 'password_changed') {
+    return `changed the password of ${details.account ?? 'an account'} (by ${details.changed_by ?? 'administrator'})`
+  }
+  if (row.action === 'grant' || row.action === 'revoke') {
+    return `${row.action} "${details.permission ?? '?'}"`
+  }
   const entity = row.entity === 'profiles' ? 'user' : row.entity.replace(/s$/, '')
   if (row.action === 'insert') {
     const n = details.new ?? {}

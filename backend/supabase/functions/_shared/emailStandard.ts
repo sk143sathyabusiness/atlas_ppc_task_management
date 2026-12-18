@@ -13,6 +13,13 @@ export function slug(value: string): string {
     .replace(/^_+|_+$/g, '')
 }
 
+// The name part of a mail id carries letters only - no numbers.
+export function nameSlug(value: string): string {
+  return slug(value)
+    .replace(/\d+/g, '')
+    .replace(/^_+|_+$/g, '')
+}
+
 export function isPpcDepartment(department: DeptLite | null | undefined): boolean {
   return slug(department?.name ?? '') === 'ppc'
 }
@@ -24,7 +31,7 @@ export function expectedSuffix(department: DeptLite | null | undefined): string 
 }
 
 export function standardEmail(fullName: string, department: DeptLite | null | undefined): string | null {
-  const name = slug(fullName ?? '')
+  const name = nameSlug(fullName ?? '')
   const suffix = expectedSuffix(department)
   if (!name || !suffix) return null
   return `${name}${suffix}@${ATLAS_DOMAIN}`
@@ -50,6 +57,14 @@ export function checkEmail(email: string, department: DeptLite | null | undefine
       return {
         ok: false,
         reason: `For ${department!.name}, the mail id should end with "${suffix}".`,
+        suggestion,
+      }
+    }
+    const namePart = local.slice(0, -suffix.length)
+    if (/\d/.test(namePart)) {
+      return {
+        ok: false,
+        reason: 'The name part should not contain numbers.',
         suggestion,
       }
     }

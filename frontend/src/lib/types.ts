@@ -8,6 +8,7 @@ export type NotificationType =
   | 'escalation'
   | 'mention'
   | 'progress_update'
+  | 'security'
 
 export interface Profile {
   id: string

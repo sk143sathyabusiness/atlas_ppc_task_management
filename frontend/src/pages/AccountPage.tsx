@@ -27,6 +27,10 @@ export function AccountPage() {
     }
     setBusy(true)
     const { error } = await supabase.auth.updateUser({ password })
+    if (!error) {
+      // Record who changed it; admins and master admins get notified.
+      await supabase.rpc('record_password_change')
+    }
     setBusy(false)
     if (error) {
       setMessage({ kind: 'err', text: error.message })
