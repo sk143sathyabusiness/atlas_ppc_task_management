@@ -29,7 +29,8 @@ export function UsersPage() {
   async function onInvite(e: FormEvent<HTMLFormElement>) {
     e.preventDefault()
     setMessage(null)
-    const fd = new FormData(e.currentTarget)
+    const form = e.currentTarget
+    const fd = new FormData(form)
     try {
       const result = await invite.mutateAsync({
         email: String(fd.get('email')),
@@ -38,7 +39,7 @@ export function UsersPage() {
       })
       const pendingNote = (result as { status?: string } | undefined)?.status === 'pending' ? ' - waiting for approval' : ''
       setMessage({ kind: 'ok', text: `Invite sent to ${fd.get('email')}${pendingNote}` })
-      e.currentTarget.reset()
+      form.reset()
     } catch (err) {
       setMessage({ kind: 'err', text: err instanceof Error ? err.message : 'Invite failed' })
     }

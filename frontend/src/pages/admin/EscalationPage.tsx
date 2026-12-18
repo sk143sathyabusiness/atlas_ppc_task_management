@@ -22,7 +22,8 @@ export function EscalationPage() {
 
   async function onAdd(e: FormEvent<HTMLFormElement>) {
     e.preventDefault()
-    const fd = new FormData(e.currentTarget)
+    const form = e.currentTarget
+    const fd = new FormData(form)
     await upsert.mutateAsync({
       name: String(fd.get('name')),
       rule_type: String(fd.get('rule_type')) as EscalationRule['rule_type'],
@@ -31,7 +32,7 @@ export function EscalationPage() {
       notify_creator: fd.get('notify_creator') === 'on',
       enabled: true,
     })
-    e.currentTarget.reset()
+    form.reset()
   }
 
   async function onSave(e: FormEvent<HTMLFormElement>, rule: EscalationRule) {

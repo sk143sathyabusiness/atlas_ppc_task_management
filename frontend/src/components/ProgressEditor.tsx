@@ -15,7 +15,8 @@ export function ProgressEditor({ task }: { task: TaskWithDepartment }) {
   async function onSubmit(e: FormEvent<HTMLFormElement>) {
     e.preventDefault()
     setError('')
-    const fd = new FormData(e.currentTarget)
+    const form = e.currentTarget
+    const fd = new FormData(form)
     const delta = Number(fd.get('delta'))
     if (!Number.isInteger(delta) || delta <= 0) {
       setError('Enter a whole number of units above 0.')
@@ -23,7 +24,7 @@ export function ProgressEditor({ task }: { task: TaskWithDepartment }) {
     }
     try {
       await report.mutateAsync({ taskId: task.id, delta, note: (fd.get('note') as string) || undefined })
-      e.currentTarget.reset()
+      form.reset()
       setSaved(true)
       setTimeout(() => setSaved(false), 4000)
     } catch (err) {

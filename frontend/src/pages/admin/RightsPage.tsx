@@ -123,7 +123,8 @@ export function RightsPage() {
   async function onInvite(e: FormEvent<HTMLFormElement>) {
     e.preventDefault()
     setInviteMsg(null)
-    const fd = new FormData(e.currentTarget)
+    const form = e.currentTarget
+    const fd = new FormData(form)
     try {
       await invite.mutateAsync({
         email: String(fd.get('email')),
@@ -131,7 +132,7 @@ export function RightsPage() {
         department_id: (fd.get('department_id') as string) || null,
       })
       setInviteMsg({ kind: 'ok', text: `Invite sent to ${fd.get('email')}` })
-      e.currentTarget.reset()
+      form.reset()
     } catch (err) {
       setInviteMsg({ kind: 'err', text: err instanceof Error ? err.message : 'Invite failed' })
     }
