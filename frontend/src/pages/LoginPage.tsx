@@ -55,6 +55,11 @@ export function LoginPage() {
       const { error } = await supabase.auth.signInWithPassword({ email, password })
       if (error) setMessage({ kind: 'err', text: error.message })
     } else {
+      if (!email.trim().toLowerCase().endsWith('@atlas.com')) {
+        setMessage({ kind: 'err', text: 'Please use your Atlas mail id (@atlas.com) to create an account.' })
+        setBusy(false)
+        return
+      }
       const { error } = await supabase.auth.signUp({ email, password })
       if (error) setMessage({ kind: 'err', text: error.message })
       else setMessage({ kind: 'ok', text: 'Account created. Check your email to confirm it, then wait for approval.' })

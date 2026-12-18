@@ -1,6 +1,7 @@
 import { createClient } from 'npm:@supabase/supabase-js@2'
 import { adminClient } from '../_shared/supabase.ts'
 import { corsHeaders, json } from '../_shared/http.ts'
+import { checkEmail, roleDepartmentConflict } from '../_shared/emailStandard.ts'
 
 // Adds a person directly (no invite email). Body: { email, role?, department_id?, full_name? }
 // Requires users.add. Accounts are only auto-approved when the caller can
@@ -70,6 +71,19 @@ Deno.serve(async (req) => {
   }
 
   const fullName = body.full_name?.trim() || null
+
+  // Atlas mail standard: @atlas.com only, "_ppc" for the PPC department,
+  // otherwise "_<department>_<code>" (e.g. "_cutting_a3").
+  const { data: dept } = departmentId
+    ? await admin.from('departments').select('name, code').eq('id', departmentId).maybeSingle()
+    : { data: null }
+  const conflict = roleDepartmentConflict(role, dept)
+  if (conflict) return json({ error: conflict }, 400)
+  const emailCheck = checkEmail(body.email, dept, fullName ?? '')
+  if (!emailCheck.ok) {
+    return json({ error: emailCheck.reason ?? 'invalid email', suggestion: emailCheck.suggestion }, 400)
+  }
+
   const { data, error } = await admin.auth.admin.createUser({
     email: body.email,
     email_confirm: true,
