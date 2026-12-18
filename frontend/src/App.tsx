@@ -10,6 +10,7 @@ import { DashboardPage } from './pages/DashboardPage'
 import { TaskDetailPage } from './pages/TaskDetailPage'
 import { InsightsPage } from './pages/InsightsPage'
 import { NotificationsPage } from './pages/NotificationsPage'
+import { PeoplePage } from './pages/PeoplePage'
 import { AdminLayout } from './pages/admin/AdminLayout'
 import { OverviewPage } from './pages/admin/OverviewPage'
 import { UsersPage } from './pages/admin/UsersPage'
@@ -52,6 +53,7 @@ function App() {
                 <Route path="/tasks/:id" element={<TaskDetailPage />} />
                 <Route path="/insights" element={<InsightsPage />} />
                 <Route path="/notifications" element={<NotificationsPage />} />
+                <Route path="/people" element={<PeoplePage />} />
                 <Route path="/admin" element={<AdminGate />}>
                   <Route index element={<AdminHome />} />
                   <Route path="users" element={<UsersPage />} />

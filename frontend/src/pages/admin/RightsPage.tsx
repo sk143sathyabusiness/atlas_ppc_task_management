@@ -14,6 +14,18 @@ import type { Permission, Profile, UserRole } from '../../lib/types'
 
 const SENSITIVE = ['users.remove', 'permissions.manage']
 
+// Admin pages and the rights that open them. `grant` is the right added when
+// the page is switched on.
+const PAGE_ACCESS: { label: string; perms: string[]; grant: string }[] = [
+  { label: 'Overview', perms: ['admin.access'], grant: 'admin.access' },
+  { label: 'Users', perms: ['users.add', 'users.approve', 'users.role', 'users.department', 'users.remove'], grant: 'users.add' },
+  { label: 'Departments', perms: ['departments.manage'], grant: 'departments.manage' },
+  { label: 'Calendar', perms: ['calendar.manage'], grant: 'calendar.manage' },
+  { label: 'Escalation', perms: ['escalation.manage'], grant: 'escalation.manage' },
+  { label: 'Logs', perms: ['logs.view'], grant: 'logs.view' },
+  { label: 'Rights', perms: ['permissions.manage'], grant: 'permissions.manage' },
+]
+
 const input =
   'rounded-lg border border-stone-300 bg-white px-3 py-2 text-sm text-stone-900 placeholder:text-stone-500 transition focus:border-brand-500 focus:outline-none focus:ring-2 focus:ring-brand-500/20'
 
@@ -349,8 +361,7 @@ export function RightsPage() {
                     <div className="flex flex-wrap items-center gap-1">
                       <span className="w-14 shrink-0 text-[10px] font-semibold uppercase tracking-wide text-stone-400">
                         Granted
-                      </span>
-                      {granted.map((code) => (
+                      </span>                      {granted.map((code) => (
                         <span
                           key={code}
                           className="flex items-center gap-1 rounded-full bg-brand-100 px-2 py-0.5 text-[11px] font-medium text-brand-800"
@@ -373,6 +384,52 @@ export function RightsPage() {
                         </span>
                       ))}
                       {granted.length === 0 && <span className="text-[11px] text-stone-400">none</span>}
+                    </div>
+                    <div className="flex flex-wrap items-center gap-1">
+                      <span className="w-14 shrink-0 text-[10px] font-semibold uppercase tracking-wide text-stone-400">
+                        Pages
+                      </span>
+                      {PAGE_ACCESS.map((pg) => {
+                        const fromRole = pg.perms.some((code) =>
+                          (catalog ?? []).some((c) => c.code === code && c.default_roles.includes(p.role)),
+                        )
+                        const grantedPerms = pg.perms.filter((code) => granted.includes(code))
+                        const active = fromRole || grantedPerms.length > 0
+                        const locked = fromRole
+                        const canToggle = !locked && canGrant(pg.grant)
+                        return (
+                          <button
+                            key={pg.label}
+                            type="button"
+                            disabled={!canToggle}
+                            title={
+                              locked
+                                ? 'From the role'
+                                : active
+                                  ? `Turn off ${pg.label}`
+                                  : canToggle
+                                    ? `Give ${pg.label} access`
+                                    : 'You cannot change this page access'
+                            }
+                            onClick={(e) => {
+                              e.stopPropagation()
+                              if (active) for (const code of grantedPerms) revokeFrom(p.id, code)
+                              else grantTo(p.id, pg.grant)
+                            }}
+                            className={`rounded-full px-2 py-0.5 text-[11px] font-medium transition ${
+                              active
+                                ? locked
+                                  ? 'bg-stone-200 text-stone-600'
+                                  : 'bg-emerald-100 text-emerald-800 ring-1 ring-emerald-300'
+                                : canToggle
+                                  ? 'border border-dashed border-stone-300 text-stone-500 hover:border-brand-400 hover:text-brand-700'
+                                  : 'border border-dashed border-stone-200 text-stone-300'
+                            }`}
+                          >
+                            {pg.label} {active ? '✓' : '+'}
+                          </button>
+                        )
+                      })}
                     </div>
                   </div>
                 </li>

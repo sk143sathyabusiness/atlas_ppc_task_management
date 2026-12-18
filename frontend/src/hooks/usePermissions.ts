@@ -52,18 +52,32 @@ export function useMyPermissions() {
 
 // Every right that can only be used from inside the Admin area. Holding any
 // of them opens the area, not just the explicit admin.access right.
+// People-management rights are NOT here: they use the separate People page.
 const ADMIN_AREA_PERMISSIONS = [
   'admin.access',
   'permissions.manage',
   'logs.view',
-  'users.add',
-  'users.approve',
-  'users.role',
-  'users.remove',
   'departments.manage',
   'calendar.manage',
   'escalation.manage',
 ]
+
+// Rights that unlock the People page (the shadow of Admin user management).
+export const PEOPLE_PERMISSIONS = [
+  'users.add',
+  'users.approve',
+  'users.role',
+  'users.department',
+  'users.remove',
+]
+
+export function usePeopleAccess() {
+  const { has, isLoading } = useMyPermissions()
+  return {
+    canSeePeople: PEOPLE_PERMISSIONS.some((code) => has(code)),
+    isLoading,
+  }
+}
 
 export function useAdminAreaAccess() {
   const { has, isLoading } = useMyPermissions()
