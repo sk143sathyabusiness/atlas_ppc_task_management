@@ -1,12 +1,18 @@
 import { NavLink, Outlet } from 'react-router-dom'
 import { useMyPermissions } from '../../hooks/usePermissions'
+import { useProfile } from '../../hooks/useProfile'
 
 const tab = 'rounded-lg px-3 py-1.5 text-sm font-medium transition'
 const tabClass = ({ isActive }: { isActive: boolean }) =>
   isActive ? `${tab} bg-stone-900 text-white` : `${tab} text-stone-600 hover:bg-stone-100 hover:text-stone-900`
 
+// Rights management is for the manager roles only, never for plain members.
+export const RIGHTS_MANAGER_ROLES = ['master_admin', 'admin', 'ppc', 'management']
+
 export function AdminLayout() {
   const { has } = useMyPermissions()
+  const { data: me } = useProfile()
+  const canManageRights = has('permissions.manage') && RIGHTS_MANAGER_ROLES.includes(me?.role ?? '')
   const peopleRights = ['users.add', 'users.approve', 'users.role', 'users.department', 'users.remove'].some((c) => has(c))
   const tabs = [
     ...(has('admin.access') ? [
@@ -20,7 +26,7 @@ export function AdminLayout() {
       { to: '/admin/activity', label: 'Activity' },
     ] : []),
     ...(has('logs.view') ? [{ to: '/admin/logs', label: 'Logs' }] : []),
-    ...(has('permissions.manage') ? [{ to: '/admin/rights', label: 'Rights' }] : []),
+    ...(canManageRights ? [{ to: '/admin/rights', label: 'Rights' }] : []),
     ...(has('admin.access') ? [{ to: '/admin/archive', label: 'Archive' }] : []),
   ]
 

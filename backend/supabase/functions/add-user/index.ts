@@ -47,6 +47,7 @@ Deno.serve(async (req) => {
     admin: ['ppc', 'management', 'hod', 'member'],
     ppc: ['hod', 'member'],
     hod: ['member'],
+    member: ['member'],
   }
   const role = body.role ?? 'member'
   if (!(assignable[callerRole] ?? []).includes(role)) {

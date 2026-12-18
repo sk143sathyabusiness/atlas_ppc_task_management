@@ -165,6 +165,18 @@ export function RightsPage() {
     )
   }
 
+  const canSeeRights = canManage && ['master_admin', 'admin', 'ppc', 'management'].includes(me?.role ?? '')
+  if (!canSeeRights) {
+    return (
+      <div className="max-w-xl">
+        <h1 className="mb-1 text-xl font-semibold tracking-tight">Rights</h1>
+        <p className="text-sm text-stone-500">
+          Rights management is available to master admin, admin, PPC and management only.
+        </p>
+      </div>
+    )
+  }
+
   return (
     <div className="max-w-6xl">
       <h1 className="mb-1 text-xl font-semibold tracking-tight">Rights</h1>

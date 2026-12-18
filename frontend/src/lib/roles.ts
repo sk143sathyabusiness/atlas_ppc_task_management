@@ -25,7 +25,7 @@ const ASSIGNABLE: Record<UserRole, UserRole[]> = {
   ppc: ['hod', 'member'],
   management: [],
   hod: ['member'],
-  member: [],
+  member: ['member'],
 }
 
 export function assignableRoles(actor: UserRole): UserRole[] {
