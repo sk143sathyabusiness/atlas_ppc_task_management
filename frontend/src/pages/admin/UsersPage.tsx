@@ -1,13 +1,10 @@
-import { useState, type FormEvent } from 'react'
+import { Link } from 'react-router-dom'
 import { useDepartments } from '../../hooks/useDepartments'
-import { useDeleteUser, useAddUser, useProfiles, useUpdateProfile } from '../../hooks/useProfiles'
+import { useDeleteUser, useProfiles, useUpdateProfile } from '../../hooks/useProfiles'
 import { useProfile } from '../../hooks/useProfile'
 import { useMyPermissions } from '../../hooks/usePermissions'
 import { assignableRoles, ROLE_BADGES, ROLE_LABELS } from '../../lib/roles'
 import type { ProfileStatus, UserRole } from '../../lib/types'
-
-const input =
-  'mt-1 w-full rounded-lg border border-stone-300 bg-white px-3 py-2 text-sm text-stone-900 placeholder:text-stone-400 transition focus:border-brand-500 focus:outline-none focus:ring-2 focus:ring-brand-500/20'
 
 const statusBadge: Record<ProfileStatus, string> = {
   pending: 'bg-brand-100 text-brand-800',
@@ -20,31 +17,9 @@ export function UsersPage() {
   const { has } = useMyPermissions()
   const { data: profiles, isLoading } = useProfiles()
   const { data: departments } = useDepartments()
-  const addUser = useAddUser()
   const update = useUpdateProfile()
   const remove = useDeleteUser()
-  const [message, setMessage] = useState<{ kind: 'ok' | 'err'; text: string } | null>(null)
   const roles = me ? assignableRoles(me.role) : []
-
-  async function onAdd(e: FormEvent<HTMLFormElement>) {
-    e.preventDefault()
-    setMessage(null)
-    const form = e.currentTarget
-    const fd = new FormData(form)
-    try {
-      const result = await addUser.mutateAsync({
-        email: String(fd.get('email')),
-        role: String(fd.get('role')) as UserRole,
-        department_id: (fd.get('department_id') as string) || null,
-        full_name: String(fd.get('full_name') ?? '').trim() || undefined,
-      })
-      const pendingNote = (result as { status?: string } | undefined)?.status === 'pending' ? ' - waiting for approval' : ''
-      setMessage({ kind: 'ok', text: `Added ${fd.get('email')}${pendingNote}` })
-      form.reset()
-    } catch (err) {
-      setMessage({ kind: 'err', text: err instanceof Error ? err.message : 'Could not add person' })
-    }
-  }
 
   const pending = profiles?.filter((p) => p.status === 'pending') ?? []
 
@@ -56,61 +31,19 @@ export function UsersPage() {
       </p>
 
       {has('users.add') && (
-      <form onSubmit={onAdd} className="mb-6 grid gap-3 rounded-lg border border-stone-200 bg-white p-5 shadow-sm sm:grid-cols-2 lg:grid-cols-[1fr_1fr_10rem_12rem_auto]">
-        <div>
-          <label htmlFor="invite-name" className="block text-sm font-medium text-stone-800">Full name</label>
-          <input id="invite-name" name="full_name" placeholder="Ramesh Kumar" className={input} />
-        </div>
-        <div>
-          <label htmlFor="invite-email" className="block text-sm font-medium text-stone-800">Email</label>
-          <input id="invite-email" name="email" type="email" required placeholder="name@factory.com" className={input} />
-        </div>
-        <div>
-          <label htmlFor="invite-role" className="block text-sm font-medium text-stone-800">Role</label>
-          <select id="invite-role" name="role" defaultValue={roles[0] ?? 'member'} className={input}>
-            {roles.map((r) => (
-              <option key={r} value={r}>{ROLE_LABELS[r]}</option>
-            ))}
-          </select>
-        </div>
-        <div>
-          <label htmlFor="invite-dept" className="block text-sm font-medium text-stone-800">Department</label>
-          {me?.role === 'hod' ? (
-            <select id="invite-dept" name="department_id" className={input} disabled defaultValue={me.department_id ?? ''}>
-              <option value={me.department_id ?? ''}>{departments?.find((d) => d.id === me.department_id)?.name ?? 'Your department'}</option>
-            </select>
-          ) : (
-            <select id="invite-dept" name="department_id" className={input}>
-              <option value="">None</option>
-              {departments?.map((d) => (
-                <option key={d.id} value={d.id}>{d.name}</option>
-              ))}
-            </select>
-          )}
-        </div>
-        <div className="flex items-end">
-          <button
-            type="submit"
-            disabled={addUser.isPending || roles.length === 0}
-            className="rounded-lg bg-stone-900 px-4 py-2 text-sm font-medium text-white transition hover:bg-stone-800 active:scale-[0.98] disabled:opacity-60"
+        <div className="mb-6 flex flex-wrap items-center gap-3">
+          <Link
+            to="/people/add"
+            className="rounded-lg bg-stone-900 px-4 py-2 text-sm font-medium text-white transition hover:bg-stone-800 active:scale-[0.98]"
           >
-            {addUser.isPending ? 'Adding…' : 'Add person'}
-          </button>
+            Add person
+          </Link>
+          <p className="text-xs text-stone-500">
+            {has('users.approve')
+              ? 'People you add are approved immediately because you can approve accounts.'
+              : 'People you add wait for approval by an admin or management before they can sign in.'}
+          </p>
         </div>
-      </form>
-      )}
-      {has('users.add') && (
-        <p className="mb-6 text-xs text-stone-500">
-          {has('users.approve')
-            ? 'People you add are approved immediately because you can approve accounts.'
-            : 'People you add wait for approval by an admin or management before they can sign in.'}
-          {' '}They sign in with a magic link or Google.
-          {me?.role === 'hod' && ' As a department head you add members to your own department only.'}
-        </p>
-      )}
-
-      {message && (
-        <p className={`mb-4 text-sm ${message.kind === 'ok' ? 'text-emerald-700' : 'text-red-600'}`}>{message.text}</p>
       )}
 
       {pending.length > 0 && (

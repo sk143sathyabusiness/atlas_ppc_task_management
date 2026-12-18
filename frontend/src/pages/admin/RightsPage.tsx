@@ -1,7 +1,8 @@
-import { useMemo, useState, type DragEvent, type FormEvent } from 'react'
+import { useMemo, useState, type DragEvent } from 'react'
+import { Link } from 'react-router-dom'
 import { useDepartments } from '../../hooks/useDepartments'
 import { useProfile } from '../../hooks/useProfile'
-import { useAddUser, useProfiles, useUpdateProfile } from '../../hooks/useProfiles'
+import { useProfiles, useUpdateProfile } from '../../hooks/useProfiles'
 import {
   useAllUserPermissions,
   useGrantPermission,
@@ -9,8 +10,8 @@ import {
   usePermissionCatalog,
   useRevokePermission,
 } from '../../hooks/usePermissions'
-import { assignableRoles, ROLE_BADGES, ROLE_LABELS, ROLE_ORDER } from '../../lib/roles'
-import type { Permission, Profile, UserRole } from '../../lib/types'
+import { ROLE_BADGES, ROLE_LABELS, ROLE_ORDER } from '../../lib/roles'
+import type { Permission, Profile } from '../../lib/types'
 
 const SENSITIVE = ['users.remove', 'permissions.manage']
 
@@ -38,7 +39,6 @@ export function RightsPage() {
   const { has } = useMyPermissions()
   const grant = useGrantPermission()
   const revoke = useRevokePermission()
-  const addUser = useAddUser()
   const update = useUpdateProfile()
 
   const [search, setSearch] = useState('')
@@ -47,15 +47,16 @@ export function RightsPage() {
   const [dragOver, setDragOver] = useState<string | null>(null)
   const [error, setError] = useState('')
   const [flash, setFlash] = useState('')
-  const [inviteOpen, setInviteOpen] = useState(false)
-  const [inviteMsg, setInviteMsg] = useState<{ kind: 'ok' | 'err'; text: string } | null>(null)
 
   const canManage = has('permissions.manage')
   const canInvite = has('users.add')
   const canApprove = has('users.approve')
   const isMaster = me?.role === 'master_admin'
   const canGrant = (code: string) => canManage && (isMaster || !SENSITIVE.includes(code))
-  const assignable = me ? assignableRoles(me.role) : []
+  // Access details are for managers and for yourself only - members never
+  // see other people's rights.
+  const seesAccessDetails = (p: Profile) =>
+    p.id === me?.id || ['master_admin', 'admin', 'management'].includes(me?.role ?? '')
 
   const deptName = (id: string | null | undefined) =>
     departments?.find((d) => d.id === id)?.name ?? 'No department'
@@ -132,24 +133,6 @@ export function RightsPage() {
     if (permission) grantTo(userId, permission)
   }
 
-  async function onInvite(e: FormEvent<HTMLFormElement>) {
-    e.preventDefault()
-    setInviteMsg(null)
-    const form = e.currentTarget
-    const fd = new FormData(form)
-    try {
-      await addUser.mutateAsync({
-        email: String(fd.get('email')),
-        role: String(fd.get('role')) as UserRole,
-        department_id: (fd.get('department_id') as string) || null,
-      })
-      setInviteMsg({ kind: 'ok', text: `Added ${fd.get('email')}` })
-      form.reset()
-    } catch (err) {
-      setInviteMsg({ kind: 'err', text: err instanceof Error ? err.message : 'Invite failed' })
-    }
-  }
-
   const roleDefaults = (p: Profile) =>
     (catalog ?? []).filter((c) => c.default_roles.includes(p.role)).map((c) => c.code)
 
@@ -192,53 +175,12 @@ export function RightsPage() {
 
       {canInvite && (
         <div className="mb-4">
-          <button
-            type="button"
-            onClick={() => setInviteOpen((v) => !v)}
-            className="rounded-lg bg-stone-900 px-4 py-2 text-sm font-medium text-white transition hover:bg-stone-800 active:scale-[0.98]"
+          <Link
+            to="/people/add"
+            className="inline-block rounded-lg bg-stone-900 px-4 py-2 text-sm font-medium text-white transition hover:bg-stone-800 active:scale-[0.98]"
           >
-            {inviteOpen ? 'Close' : 'Add person'}
-          </button>
-          {inviteOpen && (
-            <form
-              onSubmit={onInvite}
-              className="mt-3 grid gap-3 rounded-lg border border-stone-200 bg-white p-4 shadow-sm sm:grid-cols-[1fr_10rem_12rem_auto]"
-            >
-              <div>
-                <label htmlFor="add-email" className="block text-sm font-medium text-stone-800">Email</label>
-                <input id="add-email" name="email" type="email" required placeholder="name@gmail.com" className={`mt-1 w-full ${input}`} />
-              </div>
-              <div>
-                <label htmlFor="add-role" className="block text-sm font-medium text-stone-800">Role</label>
-                <select id="add-role" name="role" defaultValue={assignable[0] ?? 'member'} className={`mt-1 w-full ${input}`}>
-                  {assignable.map((r) => (
-                    <option key={r} value={r}>{ROLE_LABELS[r]}</option>
-                  ))}
-                </select>
-              </div>
-              <div>
-                <label htmlFor="add-dept" className="block text-sm font-medium text-stone-800">Department</label>
-                <select id="add-dept" name="department_id" className={`mt-1 w-full ${input}`}>
-                  <option value="">None</option>
-                  {departments?.map((d) => (
-                    <option key={d.id} value={d.id}>{d.name}</option>
-                  ))}
-                </select>
-              </div>
-              <div className="flex items-end">
-                <button
-                  type="submit"
-                  disabled={addUser.isPending || assignable.length === 0}
-                  className="rounded-lg bg-stone-900 px-4 py-2 text-sm font-medium text-white transition hover:bg-stone-800 active:scale-[0.98] disabled:opacity-60"
-                >
-                  {addUser.isPending ? 'Adding…' : 'Add person'}
-                </button>
-              </div>
-            </form>
-          )}
-          {inviteMsg && (
-            <p className={`mt-2 text-sm ${inviteMsg.kind === 'ok' ? 'text-emerald-700' : 'text-red-600'}`}>{inviteMsg.text}</p>
-          )}
+            Add person
+          </Link>
         </div>
       )}
 
@@ -342,26 +284,23 @@ export function RightsPage() {
                     )}
                   </div>
 
-                  <div className="mt-2 space-y-1 pl-10">
+                  {seesAccessDetails(p) && (
+                    <div className="mt-2 space-y-1 pl-10">
                     <div className="flex flex-wrap items-center gap-1">
                       <span className="w-14 shrink-0 text-[10px] font-semibold uppercase tracking-wide text-stone-400">
-                        Role
+                        Access
                       </span>
-                      {defaults.map((code) => (
-                        <span
-                          key={code}
-                          className="rounded-full border border-stone-200 px-2 py-0.5 text-[11px] text-stone-500"
-                          title="From the role"
-                        >
-                          {catalog?.find((c) => c.code === code)?.label ?? code}
-                        </span>
-                      ))}
-                      {defaults.length === 0 && <span className="text-[11px] text-stone-400">none</span>}
-                    </div>
-                    <div className="flex flex-wrap items-center gap-1">
-                      <span className="w-14 shrink-0 text-[10px] font-semibold uppercase tracking-wide text-stone-400">
-                        Granted
-                      </span>                      {granted.map((code) => (
+                      {defaults
+                        .filter((code) => !granted.includes(code))
+                        .map((code) => (
+                          <span
+                            key={code}
+                            className="rounded-full border border-stone-200 px-2 py-0.5 text-[11px] text-stone-500"
+                            title="From the role"
+                          >
+                            {catalog?.find((c) => c.code === code)?.label ?? code}
+                          </span>
+                        ))}                      {granted.map((code) => (
                         <span
                           key={code}
                           className="flex items-center gap-1 rounded-full bg-brand-100 px-2 py-0.5 text-[11px] font-medium text-brand-800"
@@ -383,7 +322,9 @@ export function RightsPage() {
                           )}
                         </span>
                       ))}
-                      {granted.length === 0 && <span className="text-[11px] text-stone-400">none</span>}
+                      {defaults.length === 0 && granted.length === 0 && (
+                        <span className="text-[11px] text-stone-400">none</span>
+                      )}
                     </div>
                     <div className="flex flex-wrap items-center gap-1">
                       <span className="w-14 shrink-0 text-[10px] font-semibold uppercase tracking-wide text-stone-400">
@@ -429,9 +370,10 @@ export function RightsPage() {
                             {pg.label} {active ? '✓' : '+'}
                           </button>
                         )
-                      })}
+                        })}
+                      </div>
                     </div>
-                  </div>
+                  )}
                 </li>
               )
             })}
