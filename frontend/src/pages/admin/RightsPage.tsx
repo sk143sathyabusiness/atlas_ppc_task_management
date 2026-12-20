@@ -10,8 +10,10 @@ import {
   usePermissionCatalog,
   useRevokePermission,
 } from '../../hooks/usePermissions'
-import { ROLE_BADGES, ROLE_LABELS, ROLE_ORDER } from '../../lib/roles'
+import { ROLE_BADGES, ROLE_LABELS, ROLE_ORDER, initialsOf } from '../../lib/roles'
 import type { Permission, Profile } from '../../lib/types'
+import { Icon } from '../../components/icons'
+import { Avatar, Badge, EmptyState, PageHeader } from '../../components/ui'
 
 const SENSITIVE = ['users.remove', 'permissions.manage']
 
@@ -26,9 +28,6 @@ const PAGE_ACCESS: { label: string; perms: string[]; grant: string }[] = [
   { label: 'Logs', perms: ['logs.view'], grant: 'logs.view' },
   { label: 'Rights', perms: ['permissions.manage'], grant: 'permissions.manage' },
 ]
-
-const input =
-  'rounded-lg border border-stone-300 bg-white px-3 py-2 text-sm text-stone-900 placeholder:text-stone-500 transition focus:border-brand-500 focus:outline-none focus:ring-2 focus:ring-brand-500/20'
 
 export function RightsPage() {
   const { data: me } = useProfile()
@@ -139,6 +138,7 @@ export function RightsPage() {
   const paletteChip = (p: Permission) => {
     const grantable = canGrant(p.code)
     const locked = SENSITIVE.includes(p.code) && !isMaster
+    const active = selected === p.code
     return (
       <button
         key={p.code}
@@ -151,16 +151,18 @@ export function RightsPage() {
         onClick={() => setSelected((s) => (s === p.code ? null : p.code))}
         disabled={!grantable}
         title={locked ? 'Only the master admin can grant this right' : p.description}
-        className={`rounded-full px-3 py-1 text-xs font-medium ring-1 transition ${
-          selected === p.code
-            ? 'bg-stone-900 text-white ring-stone-900'
+        className={`chip ring-1 transition ${
+          active
+            ? 'bg-stone-900 text-white ring-stone-900 shadow-sm'
             : grantable
-              ? 'cursor-grab bg-white text-stone-700 ring-stone-200 hover:bg-stone-100'
+              ? 'cursor-grab bg-white text-stone-700 ring-stone-200 hover:bg-brand-50 hover:text-brand-800 hover:ring-brand-300 active:cursor-grabbing'
               : 'cursor-not-allowed bg-stone-50 text-stone-400 ring-stone-200'
         }`}
       >
+        {grantable && !active && <Icon name="key" size={11} className="text-stone-400" />}
+        {locked && <Icon name="lock" size={11} />}
         {p.label}
-        {locked && <span className="ml-1" aria-hidden="true">·</span>}
+        {locked && <span aria-hidden="true">·</span>}
       </button>
     )
   }
@@ -168,66 +170,87 @@ export function RightsPage() {
   const canSeeRights = canManage && ['master_admin', 'admin', 'ppc', 'management'].includes(me?.role ?? '')
   if (!canSeeRights) {
     return (
-      <div className="max-w-xl">
-        <h1 className="mb-1 text-xl font-semibold tracking-tight">Rights</h1>
-        <p className="text-sm text-stone-500">
-          Rights management is available to master admin, admin, PPC and management only.
-        </p>
+      <div className="mx-auto max-w-xl">
+        <PageHeader icon="key" eyebrow="Access" title="Rights" />
+        <EmptyState
+          icon="lock"
+          title="Rights are managed by managers"
+          description="Rights management is available to master admin, admin, PPC and management only."
+        />
       </div>
     )
   }
 
   return (
-    <div className="max-w-6xl">
-      <h1 className="mb-1 text-xl font-semibold tracking-tight">Rights</h1>
-      <p className="mb-6 text-sm text-stone-500">
-        Drag a right onto a person to grant it, or select a right and click a person. Changes save
-        automatically. Roles give their default rights; grants add on top.
-      </p>
-
-      {canInvite && (
-        <div className="mb-4">
-          <Link
-            to="/people/add"
-            className="inline-block rounded-lg bg-stone-900 px-4 py-2 text-sm font-medium text-white transition hover:bg-stone-800 active:scale-[0.98]"
-          >
-            Add person
-          </Link>
-        </div>
-      )}
+    <div className="mx-auto max-w-6xl">
+      <PageHeader
+        icon="key"
+        eyebrow="Access"
+        title="Rights"
+        description="Drag a right onto a person to grant it, or select a right and click a person. Changes save automatically. Roles give their default rights; grants add on top."
+        actions={
+          canInvite ? (
+            <Link to="/people/add" className="btn btn-primary">
+              <Icon name="plus" size={15} /> Add person
+            </Link>
+          ) : undefined
+        }
+      />
 
       {!canManage && (
-        <p className="mb-4 rounded-lg border border-amber-200 bg-amber-50 px-4 py-2 text-sm text-amber-800">
-          You can view rights but not change them.
+        <p className="mb-4 flex items-center gap-2 rounded-xl border border-amber-200 bg-amber-50 px-4 py-2.5 text-sm text-amber-800">
+          <Icon name="lock" size={14} /> You can view rights but not change them.
         </p>
       )}
-      {error && <p className="mb-4 text-sm text-red-600">{error}</p>}
-      {flash && <p className="mb-4 text-sm font-medium text-emerald-700">{flash}</p>}
+      {error && (
+        <p className="animate-pop mb-4 flex items-center gap-2 rounded-xl border border-rose-200 bg-rose-50 px-4 py-2.5 text-sm text-rose-700">
+          <Icon name="alert" size={14} /> {error}
+        </p>
+      )}
+      {flash && (
+        <p className="animate-pop mb-4 flex items-center gap-2 rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-2.5 text-sm font-medium text-emerald-700">
+          <Icon name="checkCircle" size={14} /> {flash}
+        </p>
+      )}
 
       <div className="grid gap-4 lg:grid-cols-[300px_1fr]">
-        <aside className="space-y-4">
-          {groups.map(([group, perms]) => (
-            <div key={group} className="rounded-lg border border-stone-200 bg-white p-4">
-              <p className="mb-2 text-xs font-semibold uppercase tracking-wide text-stone-500">{group}</p>
+        <aside className="space-y-3">
+          {selected && (
+            <p className="animate-pop sticky top-2 z-10 flex items-center gap-2 rounded-xl bg-stone-900 px-3 py-2.5 text-xs text-white shadow-lg">
+              <Icon name="key" size={13} className="shrink-0 text-brand-300" />
+              <span>“{catalog?.find((c) => c.code === selected)?.label}” selected - now click a person.</span>
+            </p>
+          )}
+          {groups.map(([group, perms], gi) => (
+            <div key={group} className={`card animate-rise p-3.5${gi < 4 ? ` delay-${gi + 1}` : ''}`}>
+              <p className="eyebrow mb-2">{group}</p>
               <div className="flex flex-wrap gap-1.5">{perms.map(paletteChip)}</div>
             </div>
           ))}
-          {selected && (
-            <p className="rounded-lg bg-stone-900 px-3 py-2 text-xs text-white">
-              “{catalog?.find((c) => c.code === selected)?.label}” selected - now click a person.
-            </p>
-          )}
+          <p className="flex items-start gap-1.5 px-1 text-[11px] leading-relaxed text-stone-400">
+            <Icon name="lock" size={12} className="mt-0.5 shrink-0" />
+            Locked rights are reserved for the master admin.
+          </p>
         </aside>
 
         <section>
-          <div className="mb-3 flex flex-wrap items-center gap-2">
-            <input
-              value={search}
-              onChange={(e) => setSearch(e.target.value)}
-              placeholder="Search name or email…"
-              className={`${input} w-56`}
-            />
-            <select value={deptFilter} onChange={(e) => setDeptFilter(e.target.value)} className={input}>
+          <div className="card mb-3 flex flex-wrap items-center gap-2 p-3">
+            <div className="relative">
+              <Icon name="search" size={14} className="pointer-events-none absolute left-2.5 top-1/2 -translate-y-1/2 text-stone-400" />
+              <input
+                value={search}
+                onChange={(e) => setSearch(e.target.value)}
+                placeholder="Search name or email…"
+                className="field w-56 py-1.5 pl-8 text-xs"
+                aria-label="Search people"
+              />
+            </div>
+            <select
+              value={deptFilter}
+              onChange={(e) => setDeptFilter(e.target.value)}
+              className="field w-auto py-1.5 text-xs"
+              aria-label="Filter by department"
+            >
               <option value="">All departments</option>
               {departments?.map((d) => (
                 <option key={d.id} value={d.id}>{d.name}</option>
@@ -241,6 +264,7 @@ export function RightsPage() {
               const granted = grantsByUser.get(p.id) ?? []
               const defaults = roleDefaults(p)
               const isOver = dragOver === p.id
+              const isMe = me?.id === p.id
               return (
                 <li
                   key={p.id}
@@ -251,18 +275,20 @@ export function RightsPage() {
                   onDragLeave={() => setDragOver((v) => (v === p.id ? null : v))}
                   onDrop={(e) => onDrop(e, p.id)}
                   onClick={() => selected && grantTo(p.id, selected)}
-                  className={`rounded-lg border bg-white px-4 py-3 transition ${
-                    isOver ? 'border-brand-500 ring-2 ring-brand-500/30' : 'border-stone-200'
-                  } ${selected ? 'cursor-pointer hover:border-brand-400' : ''}`}
+                  className={`card px-4 py-3 transition ${
+                    isOver
+                      ? 'border-brand-500 ring-2 ring-brand-500/30'
+                      : selected
+                        ? 'cursor-pointer border-dashed border-stone-300 hover:border-brand-400 hover:shadow-md'
+                        : ''
+                  }`}
                 >
-                  <div className="flex flex-wrap items-center gap-2">
-                    <span className="grid h-8 w-8 shrink-0 place-items-center rounded-full bg-stone-100 text-sm font-semibold text-stone-600">
-                      {(p.full_name ?? p.email).charAt(0).toUpperCase()}
-                    </span>
+                  <div className="flex flex-wrap items-center gap-2.5">
+                    <Avatar initials={initialsOf(p.full_name, p.email)} seed={p.id} size="sm" />
                     <span className="min-w-0">
                       <span className="block truncate text-sm font-medium text-stone-900">
                         {p.full_name ?? p.email}
-                        {me?.id === p.id && <span className="ml-1 text-xs font-normal text-stone-400">(you)</span>}
+                        {isMe && <span className="ml-1 text-xs font-normal text-stone-400">(you)</span>}
                       </span>
                       <span className="block truncate text-xs text-stone-500">{p.email}</span>
                     </span>
@@ -274,7 +300,7 @@ export function RightsPage() {
                         value={p.department_id ?? ''}
                         onChange={(e) => update.mutate({ id: p.id, department_id: e.target.value || null })}
                         onClick={(e) => e.stopPropagation()}
-                        className="rounded-lg border border-stone-300 px-2 py-0.5 text-[11px] text-stone-700"
+                        className="field w-auto py-0.5 text-[11px]"
                         aria-label={`Department for ${p.email}`}
                       >
                         <option value="">No department</option>
@@ -286,102 +312,100 @@ export function RightsPage() {
                       <span className="text-[11px] text-stone-500">{deptName(p.department_id)}</span>
                     )}
                     {p.status !== 'approved' && (
-                      <span
-                        className={`rounded-full px-2 py-0.5 text-[11px] font-medium ${
-                          p.status === 'pending' ? 'bg-amber-100 text-amber-800' : 'bg-red-100 text-red-700'
-                        }`}
-                      >
+                      <Badge tone={p.status === 'pending' ? 'amber' : 'rose'} dot>
                         {p.status}
-                      </span>
+                      </Badge>
                     )}
                   </div>
 
                   {seesAccessDetails(p) && (
-                    <div className="mt-2 space-y-1 pl-10">
-                    <div className="flex flex-wrap items-center gap-1">
-                      <span className="w-14 shrink-0 text-[10px] font-semibold uppercase tracking-wide text-stone-400">
-                        Access
-                      </span>
-                      {defaults
-                        .filter((code) => !granted.includes(code))
-                        .map((code) => (
+                    <div className="mt-2.5 space-y-1.5 border-t border-stone-100 pt-2.5 pl-10">
+                      <div className="flex flex-wrap items-center gap-1">
+                        <span className="w-14 shrink-0 text-[10px] font-semibold uppercase tracking-wide text-stone-400">
+                          Access
+                        </span>
+                        {defaults
+                          .filter((code) => !granted.includes(code))
+                          .map((code) => (
+                            <span
+                              key={code}
+                              className="rounded-full border border-stone-200 bg-stone-50 px-2 py-0.5 text-[11px] text-stone-500"
+                              title="From the role"
+                            >
+                              {catalog?.find((c) => c.code === code)?.label ?? code}
+                            </span>
+                          ))}
+                        {granted.map((code) => (
                           <span
                             key={code}
-                            className="rounded-full border border-stone-200 px-2 py-0.5 text-[11px] text-stone-500"
-                            title="From the role"
+                            className="flex items-center gap-1 rounded-full bg-brand-100 px-2 py-0.5 text-[11px] font-medium text-brand-800 ring-1 ring-brand-200"
+                            title="Granted on top of the role"
                           >
+                            <Icon name="sparkle" size={10} className="text-brand-600" />
                             {catalog?.find((c) => c.code === code)?.label ?? code}
+                            {canGrant(code) && (
+                              <button
+                                type="button"
+                                onClick={(e) => {
+                                  e.stopPropagation()
+                                  revokeFrom(p.id, code)
+                                }}
+                                className="-mr-0.5 rounded-full px-0.5 text-brand-700 transition hover:bg-rose-100 hover:text-rose-600"
+                                aria-label={`Revoke ${code} from ${p.email}`}
+                              >
+                                ×
+                              </button>
+                            )}
                           </span>
-                        ))}                      {granted.map((code) => (
-                        <span
-                          key={code}
-                          className="flex items-center gap-1 rounded-full bg-brand-100 px-2 py-0.5 text-[11px] font-medium text-brand-800"
-                          title="Granted on top of the role"
-                        >
-                          {catalog?.find((c) => c.code === code)?.label ?? code}
-                          {canGrant(code) && (
+                        ))}
+                        {defaults.length === 0 && granted.length === 0 && (
+                          <span className="text-[11px] text-stone-400">none</span>
+                        )}
+                      </div>
+                      <div className="flex flex-wrap items-center gap-1">
+                        <span className="w-14 shrink-0 text-[10px] font-semibold uppercase tracking-wide text-stone-400">
+                          Pages
+                        </span>
+                        {PAGE_ACCESS.map((pg) => {
+                          const fromRole = pg.perms.some((code) =>
+                            (catalog ?? []).some((c) => c.code === code && c.default_roles.includes(p.role)),
+                          )
+                          const grantedPerms = pg.perms.filter((code) => granted.includes(code))
+                          const active = fromRole || grantedPerms.length > 0
+                          const locked = fromRole
+                          const canToggle = !locked && canGrant(pg.grant)
+                          return (
                             <button
+                              key={pg.label}
                               type="button"
+                              disabled={!canToggle}
+                              title={
+                                locked
+                                  ? 'From the role'
+                                  : active
+                                    ? `Turn off ${pg.label}`
+                                    : canToggle
+                                      ? `Give ${pg.label} access`
+                                      : 'You cannot change this page access'
+                              }
                               onClick={(e) => {
                                 e.stopPropagation()
-                                revokeFrom(p.id, code)
+                                if (active) for (const code of grantedPerms) revokeFrom(p.id, code)
+                                else grantTo(p.id, pg.grant)
                               }}
-                              className="rounded-full text-brand-700 hover:text-red-600"
-                              aria-label={`Revoke ${code} from ${p.email}`}
-                            >
-                              ×
-                            </button>
-                          )}
-                        </span>
-                      ))}
-                      {defaults.length === 0 && granted.length === 0 && (
-                        <span className="text-[11px] text-stone-400">none</span>
-                      )}
-                    </div>
-                    <div className="flex flex-wrap items-center gap-1">
-                      <span className="w-14 shrink-0 text-[10px] font-semibold uppercase tracking-wide text-stone-400">
-                        Pages
-                      </span>
-                      {PAGE_ACCESS.map((pg) => {
-                        const fromRole = pg.perms.some((code) =>
-                          (catalog ?? []).some((c) => c.code === code && c.default_roles.includes(p.role)),
-                        )
-                        const grantedPerms = pg.perms.filter((code) => granted.includes(code))
-                        const active = fromRole || grantedPerms.length > 0
-                        const locked = fromRole
-                        const canToggle = !locked && canGrant(pg.grant)
-                        return (
-                          <button
-                            key={pg.label}
-                            type="button"
-                            disabled={!canToggle}
-                            title={
-                              locked
-                                ? 'From the role'
-                                : active
-                                  ? `Turn off ${pg.label}`
+                              className={`rounded-full px-2 py-0.5 text-[11px] font-medium transition ${
+                                active
+                                  ? locked
+                                    ? 'bg-stone-100 text-stone-600 ring-1 ring-stone-200'
+                                    : 'bg-emerald-100 text-emerald-800 ring-1 ring-emerald-300'
                                   : canToggle
-                                    ? `Give ${pg.label} access`
-                                    : 'You cannot change this page access'
-                            }
-                            onClick={(e) => {
-                              e.stopPropagation()
-                              if (active) for (const code of grantedPerms) revokeFrom(p.id, code)
-                              else grantTo(p.id, pg.grant)
-                            }}
-                            className={`rounded-full px-2 py-0.5 text-[11px] font-medium transition ${
-                              active
-                                ? locked
-                                  ? 'bg-stone-200 text-stone-600'
-                                  : 'bg-emerald-100 text-emerald-800 ring-1 ring-emerald-300'
-                                : canToggle
-                                  ? 'border border-dashed border-stone-300 text-stone-500 hover:border-brand-400 hover:text-brand-700'
-                                  : 'border border-dashed border-stone-200 text-stone-300'
-                            }`}
-                          >
-                            {pg.label} {active ? '✓' : '+'}
-                          </button>
-                        )
+                                    ? 'border border-dashed border-stone-300 bg-white text-stone-500 hover:border-brand-400 hover:bg-brand-50 hover:text-brand-700'
+                                    : 'border border-dashed border-stone-200 text-stone-300'
+                              }`}
+                            >
+                              {pg.label} {active ? '✓' : '+'}
+                            </button>
+                          )
                         })}
                       </div>
                     </div>
@@ -390,8 +414,8 @@ export function RightsPage() {
               )
             })}
             {visible.length === 0 && (
-              <li className="rounded-lg border border-stone-200 bg-white px-4 py-6 text-center text-sm text-stone-500">
-                No people match.
+              <li>
+                <EmptyState icon="users" title="No people match." description="Try a different search or department." />
               </li>
             )}
           </ul>

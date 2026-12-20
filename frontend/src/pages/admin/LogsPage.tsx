@@ -8,6 +8,8 @@ import { ROLE_BADGES, ROLE_LABELS } from '../../lib/roles'
 import { notificationVisual, ppcAssetUrl } from '../../lib/ppcVisual'
 import { ChannelBadges } from '../../components/ChannelBadges'
 import { PpcFeedback } from '../../components/PpcFeedback'
+import { Icon } from '../../components/icons'
+import { Badge, PageHeader, StatTile, Tabs } from '../../components/ui'
 
 const PAGE = 50
 
@@ -25,7 +27,7 @@ const ENTITY_OPTIONS = ['all', 'departments', 'profiles', 'tasks', 'auth_user', 
 const ACTION_STYLES: Record<string, string> = {
   insert: 'bg-emerald-100 text-emerald-800',
   update: 'bg-amber-100 text-amber-800',
-  delete: 'bg-red-100 text-red-700',
+  delete: 'bg-rose-100 text-rose-700',
   grant: 'bg-sky-100 text-sky-800',
   revoke: 'bg-stone-200 text-stone-700',
   password_changed: 'bg-violet-100 text-violet-800',
@@ -80,8 +82,8 @@ function auditLine(row: AuditLogRow): string {
 }
 
 const chip = (active: boolean) =>
-  `rounded-full px-3 py-1 text-xs font-medium transition ${
-    active ? 'bg-stone-900 text-white' : 'bg-white text-stone-600 ring-1 ring-stone-200 hover:bg-stone-100'
+  `chip ring-1 transition ${
+    active ? 'bg-stone-900 text-white ring-stone-900' : 'bg-white text-stone-600 ring-stone-200 hover:bg-stone-100'
   }`
 
 export function LogsPage() {
@@ -110,11 +112,11 @@ export function LogsPage() {
   const emailFailed = notifications?.filter((n) => n.dispatch.email === 'failed').length ?? 0
   const emailSkipped = notifications?.filter((n) => n.dispatch.email === 'skipped').length ?? 0
   const whatsappSent = notifications?.filter((n) => n.dispatch.whatsapp === 'sent').length ?? 0
-  const kpis = [
-    { label: 'Email sent', value: emailSent, tone: 'text-emerald-700' },
-    { label: 'Email skipped', value: emailSkipped, tone: 'text-stone-600' },
-    { label: 'Email failed', value: emailFailed, tone: 'text-red-600' },
-    { label: 'WhatsApp sent', value: whatsappSent, tone: 'text-emerald-700' },
+  const kpis: { label: string; value: number; icon: 'mail' | 'inbox' | 'alert' | 'bell'; tone: 'emerald' | 'neutral' | 'rose' | 'violet' }[] = [
+    { label: 'Email sent', value: emailSent, icon: 'mail', tone: 'emerald' },
+    { label: 'Email skipped', value: emailSkipped, icon: 'inbox', tone: 'neutral' },
+    { label: 'Email failed', value: emailFailed, icon: 'alert', tone: 'rose' },
+    { label: 'WhatsApp sent', value: whatsappSent, icon: 'bell', tone: 'violet' },
   ]
 
   function onSearch(e: FormEvent) {
@@ -124,99 +126,95 @@ export function LogsPage() {
   }
 
   return (
-    <div className="max-w-5xl">
-      <h1 className="mb-1 text-xl font-semibold tracking-tight">Logs</h1>
-      <p className="mb-6 text-sm text-stone-500">
-        Every message the system sent and every admin change, across all people and channels.
-      </p>
+    <div className="mx-auto max-w-5xl">
+      <PageHeader
+        icon="inbox"
+        eyebrow="History"
+        title="Logs"
+        description="Every message the system sent and every admin change, across all people and channels."
+      />
 
-      <div className="mb-4 flex gap-1 rounded-lg bg-stone-100 p-1 text-sm font-medium sm:w-fit">
-        {(['notifications', 'audit'] as const).map((t) => (
-          <button
-            key={t}
-            type="button"
-            onClick={() => setTab(t)}
-            className={`rounded-md px-3 py-1.5 transition ${
-              tab === t ? 'bg-white text-stone-900 shadow-sm' : 'text-stone-500 hover:text-stone-800'
-            }`}
-          >
-            {t === 'notifications' ? 'Notification dispatch' : 'Audit trail'}
-          </button>
-        ))}
+      <div className="mb-4">
+        <Tabs
+          tabs={[
+            { id: 'notifications', label: 'Notification dispatch' },
+            { id: 'audit', label: 'Audit trail' },
+          ]}
+          value={tab}
+          onChange={setTab}
+        />
       </div>
 
       {tab === 'notifications' ? (
         <>
           <div className="mb-4 grid grid-cols-2 gap-3 sm:grid-cols-4">
-            {kpis.map((k) => (
-              <div key={k.label} className="rounded-lg border border-stone-200 bg-white px-3 py-2">
-                <p className="text-[11px] uppercase tracking-wide text-stone-500">{k.label}</p>
-                <p className={`text-xl font-semibold tabular-nums ${k.tone}`}>{k.value}</p>
-              </div>
+            {kpis.map((k, i) => (
+              <StatTile key={k.label} label={k.label} value={k.value} icon={k.icon} tone={k.tone} delay={i + 1} />
             ))}
           </div>
-          <p className="mb-2 text-xs text-stone-500">Channel counts are for the loaded rows (latest {limit}).</p>
+          <p className="mb-3 flex items-center gap-1.5 text-xs text-stone-500">
+            <Icon name="filter" size={12} /> Channel counts are for the loaded rows (latest {limit}).
+          </p>
 
-          <div className="mb-4 flex flex-wrap items-center gap-2">
-            <button type="button" onClick={() => { setType('all'); setLimit(PAGE) }} className={chip(type === 'all')}>
-              All types
-            </button>
-            {TYPE_ORDER.map((t) => (
-              <button
-                key={t}
-                type="button"
-                onClick={() => { setType(t); setLimit(PAGE) }}
-                className={chip(type === t)}
+          <div className="card animate-rise mb-4 p-3">
+            <Tabs
+              tabs={[{ id: 'all' as const, label: 'All types' }, ...TYPE_ORDER.map((t) => ({ id: t, label: TYPE_LABELS[t] }))]}
+              value={type}
+              onChange={(t) => { setType(t); setLimit(PAGE) }}
+              size="sm"
+            />
+            <div className="mt-3 flex flex-wrap items-center gap-2">
+              <select
+                value={channel}
+                onChange={(e) => { setChannel(e.target.value as ChannelFilter); setLimit(PAGE) }}
+                className="field w-auto py-1.5 text-xs"
+                aria-label="Filter by channel"
               >
-                {TYPE_LABELS[t]}
-              </button>
-            ))}
-            <select
-              value={channel}
-              onChange={(e) => { setChannel(e.target.value as ChannelFilter); setLimit(PAGE) }}
-              className="rounded-lg border border-stone-300 bg-white px-2 py-1.5 text-xs text-stone-700"
-            >
-              {CHANNEL_OPTIONS.map((o) => (
-                <option key={o.value} value={o.value}>{o.label}</option>
-              ))}
-            </select>
-            <form onSubmit={onSearch} className="flex items-center gap-1">
-              <input
-                value={searchInput}
-                onChange={(e) => setSearchInput(e.target.value)}
-                placeholder="Recipient email…"
-                className="w-44 rounded-lg border border-stone-300 bg-white px-2 py-1.5 text-xs text-stone-800 placeholder:text-stone-500"
-              />
-              <button type="submit" className="rounded-lg border border-stone-300 bg-white px-2 py-1.5 text-xs text-stone-700 hover:bg-stone-50">
-                Search
-              </button>
-            </form>
+                {CHANNEL_OPTIONS.map((o) => (
+                  <option key={o.value} value={o.value}>{o.label}</option>
+                ))}
+              </select>
+              <form onSubmit={onSearch} className="ml-auto flex items-center gap-1.5">
+                <div className="relative">
+                  <Icon name="search" size={13} className="pointer-events-none absolute left-2.5 top-1/2 -translate-y-1/2 text-stone-400" />
+                  <input
+                    value={searchInput}
+                    onChange={(e) => setSearchInput(e.target.value)}
+                    placeholder="Recipient email…"
+                    className="field w-52 py-1.5 pl-8 text-xs"
+                  />
+                </div>
+                <button type="submit" className="btn btn-ghost btn-sm">
+                  Search
+                </button>
+              </form>
+            </div>
           </div>
 
           {loadingNotifications && <PpcFeedback state="loading" compact />}
           {notificationsError && <PpcFeedback state="error" compact message={notificationsError.message} />}
           {notifications && notifications.length === 0 && <PpcFeedback state="empty" compact />}
           {notifications && notifications.length > 0 && (
-            <div className="overflow-hidden rounded-lg border border-stone-200 bg-white shadow-sm">
+            <div className="card animate-rise delay-1 overflow-hidden">
               <ul className="divide-y divide-stone-100">
                 {notifications.map((n) => (
-                  <li key={n.id} className="flex flex-wrap items-start gap-3 px-4 py-3">
-                    <img
-                      src={ppcAssetUrl(notificationVisual(n.type))}
-                      alt=""
-                      width={32}
-                      height={24}
-                      className="mt-0.5 h-6 w-8 shrink-0 object-contain"
-                    />
+                  <li key={n.id} className="flex flex-wrap items-start gap-3 px-4 py-3 transition hover:bg-stone-50/70">
+                    <span className="mt-0.5 grid h-9 w-9 shrink-0 place-items-center rounded-lg bg-stone-50 ring-1 ring-stone-100">
+                      <img
+                        src={ppcAssetUrl(notificationVisual(n.type))}
+                        alt=""
+                        width={32}
+                        height={24}
+                        className="h-6 w-8 object-contain"
+                      />
+                    </span>
                     <div className="min-w-0 flex-1">
                       <div className="flex flex-wrap items-center gap-2">
                         <span className="truncate text-sm font-medium text-stone-900">{n.title}</span>
-                        <span className="rounded-full bg-stone-100 px-2 py-0.5 text-[11px] font-medium text-stone-600">
-                          {TYPE_LABELS[n.type]}
-                        </span>
+                        <Badge tone="neutral">{TYPE_LABELS[n.type]}</Badge>
                       </div>
-                      {n.body && <p className="mt-0.5 text-sm text-stone-600">{n.body}</p>}
-                      <p className="mt-1 flex flex-wrap items-center gap-x-2 text-xs text-stone-500">
+                      {n.body && <p className="mt-0.5 text-sm leading-relaxed text-stone-600">{n.body}</p>}
+                      <p className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-stone-500">
                         <span className="font-medium text-stone-700">{n.profiles?.full_name ?? n.profiles?.email ?? 'Unknown user'}</span>
                         {n.profiles && (
                           <span className={`rounded-full px-1.5 py-0.5 text-[10px] font-semibold ${ROLE_BADGES[n.profiles.role]}`}>
@@ -228,7 +226,7 @@ export function LogsPage() {
                           {new Date(n.created_at).toLocaleString('en-IN', { timeZone: 'Asia/Kolkata' })}
                         </span>
                         {n.task_id && (
-                          <Link to={`/tasks/${n.task_id}`} className="text-brand-700 hover:underline">
+                          <Link to={`/tasks/${n.task_id}`} className="font-medium text-brand-700 hover:underline">
                             View task →
                           </Link>
                         )}
@@ -239,11 +237,11 @@ export function LogsPage() {
                 ))}
               </ul>
               {notifications.length >= limit && (
-                <div className="border-t border-stone-100 p-3 text-center">
+                <div className="border-t border-stone-100 bg-stone-50/40 p-3 text-center">
                   <button
                     type="button"
                     onClick={() => setLimit((l) => l + PAGE)}
-                    className="rounded-lg border border-stone-300 bg-white px-4 py-1.5 text-sm font-medium text-stone-700 transition hover:bg-stone-50 active:scale-[0.98]"
+                    className="btn btn-ghost btn-sm"
                   >
                     Load more
                   </button>
@@ -254,7 +252,7 @@ export function LogsPage() {
         </>
       ) : (
         <>
-          <div className="mb-4 flex flex-wrap items-center gap-2">
+          <div className="mb-4 flex flex-wrap items-center gap-1.5">
             {ENTITY_OPTIONS.map((e) => (
               <button
                 key={e}
@@ -271,10 +269,10 @@ export function LogsPage() {
           {auditError && <PpcFeedback state="error" compact message={auditError.message} />}
           {audit && audit.length === 0 && <PpcFeedback state="empty" compact />}
           {audit && audit.length > 0 && (
-            <div className="overflow-hidden rounded-lg border border-stone-200 bg-white shadow-sm">
+            <div className="card animate-rise delay-1 overflow-hidden">
               <ul className="divide-y divide-stone-100">
                 {audit.map((row) => (
-                  <li key={row.id} className="px-4 py-3">
+                  <li key={row.id} className="px-4 py-3 transition hover:bg-stone-50/70">
                     <div className="flex flex-wrap items-center gap-2">
                       <span className={`rounded-full px-2 py-0.5 text-[11px] font-semibold ${ACTION_STYLES[row.action] ?? 'bg-stone-100 text-stone-600'}`}>
                         {ACTION_LABELS[row.action] ?? row.action}
@@ -287,11 +285,11 @@ export function LogsPage() {
                     <p className="mt-0.5 text-xs text-stone-500">
                       by {row.actor_email ?? 'system / service role'}
                     </p>
-                    <details className="mt-1">
-                      <summary className="cursor-pointer text-xs text-stone-500 hover:text-stone-700">
+                    <details className="mt-1.5">
+                      <summary className="cursor-pointer select-none text-xs font-medium text-stone-500 hover:text-stone-700">
                         Details
                       </summary>
-                      <pre className="mt-1 max-h-56 overflow-auto rounded-lg bg-stone-50 p-2 text-[11px] text-stone-700">
+                      <pre className="scroll-thin mt-1 max-h-56 overflow-auto rounded-lg border border-stone-100 bg-stone-50 p-2.5 text-[11px] text-stone-700">
                         {JSON.stringify(row.details, null, 2)}
                       </pre>
                     </details>
@@ -299,11 +297,11 @@ export function LogsPage() {
                 ))}
               </ul>
               {audit.length >= auditLimit && (
-                <div className="border-t border-stone-100 p-3 text-center">
+                <div className="border-t border-stone-100 bg-stone-50/40 p-3 text-center">
                   <button
                     type="button"
                     onClick={() => setAuditLimit((l) => l + PAGE)}
-                    className="rounded-lg border border-stone-300 bg-white px-4 py-1.5 text-sm font-medium text-stone-700 transition hover:bg-stone-50 active:scale-[0.98]"
+                    className="btn btn-ghost btn-sm"
                   >
                     Load more
                   </button>
