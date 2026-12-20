@@ -47,6 +47,34 @@ export function useCreateTask() {
   })
 }
 
+/** Plan imports create hundreds of tasks at once; one request per chunk. */
+const CREATE_TASK_BATCH = 100
+
+export function useCreateTasksBulk() {
+  const qc = useQueryClient()
+  return useMutation({
+    mutationFn: async (tasks: NewTask[]): Promise<{ created: number; error: string | null }> => {
+      const { data: user } = await supabase.auth.getUser()
+      if (!user.user) throw new Error('You need to be signed in.')
+      let created = 0
+      let error: string | null = null
+      for (let i = 0; i < tasks.length; i += CREATE_TASK_BATCH) {
+        const chunk = tasks.slice(i, i + CREATE_TASK_BATCH)
+        const { error: insertError } = await supabase
+          .from('tasks')
+          .insert(chunk.map((t) => ({ ...t, created_by: user.user!.id })))
+        if (insertError) {
+          error = insertError.message
+          break
+        }
+        created += chunk.length
+      }
+      return { created, error }
+    },
+    onSuccess: () => qc.invalidateQueries({ queryKey: ['tasks'] }),
+  })
+}
+
 export function useUpdateTask() {
   const qc = useQueryClient()
   return useMutation({

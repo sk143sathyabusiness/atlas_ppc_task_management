@@ -1,6 +1,7 @@
 import { createContext, useCallback, useContext, useState, type ReactNode } from 'react'
 import { ppcAssetUrl } from '../lib/ppcVisual'
 import type { PpcState } from './PpcFeedback'
+import { Icon } from './icons'
 
 interface Toast {
   id: number
@@ -22,22 +23,44 @@ export function ToastProvider({ children }: { children: ReactNode }) {
     setTimeout(() => setToasts((prev) => prev.filter((x) => x.id !== id)), 6000)
   }, [])
 
+  const dismiss = useCallback((id: number) => {
+    setToasts((prev) => prev.filter((x) => x.id !== id))
+  }, [])
+
   return (
     <ToastContext.Provider value={{ push }}>
       {children}
-      <div className="pointer-events-none fixed bottom-4 right-4 z-50 flex w-80 flex-col gap-2">
+      <div className="pointer-events-none fixed bottom-4 right-4 z-50 flex w-80 max-w-[calc(100vw-2rem)] flex-col gap-2">
         {toasts.map((t) => (
           <div
             key={t.id}
-            className="pointer-events-auto flex items-start gap-3 rounded-lg border border-stone-200 bg-white p-4 shadow-lg"
+            role="status"
+            aria-live="polite"
+            className="animate-pop pointer-events-auto flex items-start gap-3 rounded-xl border border-stone-200/60 bg-white p-4 shadow-lift"
           >
             {t.state && (
-              <img src={ppcAssetUrl(t.state)} alt="" width={40} height={30} className="h-[30px] w-10 shrink-0 object-contain" />
+              <span className="grid h-10 w-10 shrink-0 place-items-center rounded-lg bg-stone-50 ring-1 ring-stone-100">
+                <img
+                  src={ppcAssetUrl(t.state)}
+                  alt=""
+                  width={30}
+                  height={30}
+                  className="h-[30px] w-[30px] object-contain"
+                />
+              </span>
             )}
-            <div className="min-w-0">
-              <p className="text-sm font-medium text-stone-900">{t.title}</p>
-              {t.body && <p className="mt-0.5 text-sm text-stone-600">{t.body}</p>}
+            <div className="min-w-0 flex-1">
+              <p className="truncate text-sm font-semibold text-stone-900">{t.title}</p>
+              {t.body && <p className="mt-0.5 line-clamp-2 break-words text-xs leading-relaxed text-stone-600">{t.body}</p>}
             </div>
+            <button
+              type="button"
+              onClick={() => dismiss(t.id)}
+              aria-label="Dismiss notification"
+              className="-mr-1 -mt-1 shrink-0 rounded-lg p-1 text-stone-400 transition hover:bg-stone-100 hover:text-stone-700"
+            >
+              <Icon name="x" size={14} />
+            </button>
           </div>
         ))}
       </div>

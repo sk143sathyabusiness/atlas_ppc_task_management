@@ -4,7 +4,8 @@ import { useMarkAllRead, useMarkRead, useNotificationsPage } from '../hooks/useN
 import type { NotificationType } from '../lib/types'
 import { TYPE_LABELS, TYPE_ORDER } from '../lib/notificationTypes'
 import { notificationVisual, ppcAssetUrl } from '../lib/ppcVisual'
-import { PpcFeedback } from '../components/PpcFeedback'
+import { Icon } from '../components/icons'
+import { Badge, EmptyState, LoadingBlock, PageHeader } from '../components/ui'
 
 const PAGE_SIZE = 50
 
@@ -32,46 +33,79 @@ export function NotificationsPage() {
     if (taskId) navigate(`/tasks/${taskId}`)
   }
 
-  const chip = (active: boolean) =>
-    `rounded-full px-3 py-1 text-xs font-medium transition ${
-      active ? 'bg-stone-900 text-white' : 'bg-white text-stone-600 ring-1 ring-stone-200 hover:bg-stone-100'
-    }`
+  const unreadCount = notifications?.filter((n) => !n.read_at).length ?? 0
 
   return (
     <div className="mx-auto max-w-3xl">
-      <div className="animate-rise mb-4 overflow-hidden rounded-lg bg-gradient-to-r from-brand-500 via-brand-600 to-brand-800 p-5 text-white shadow-sm">
-        <h1 className="text-xl font-semibold tracking-tight">Notifications</h1>
-        <p className="mt-0.5 text-sm text-white/90">Everything the system sent you, across all alert types.</p>
-      </div>
-
-      <div className="mb-4 flex flex-wrap items-center gap-2">
-        <button type="button" onClick={() => pickType('all')} className={chip(type === 'all')}>
-          All types
-        </button>
-        {TYPE_ORDER.map((t) => (
-          <button key={t} type="button" onClick={() => pickType(t)} className={chip(type === t)}>
-            {TYPE_LABELS[t]}
+      <PageHeader
+        icon="bell"
+        eyebrow="Inbox"
+        title="Notifications"
+        description="Everything the system sent you, across all alert types."
+        actions={
+          <button type="button" onClick={() => markAll.mutate()} className="btn btn-ghost btn-sm">
+            <Icon name="checkCircle" size={13} /> Mark all read
           </button>
-        ))}
-        <span className="mx-1 hidden h-4 w-px bg-stone-200 sm:block" />
-        <button type="button" onClick={toggleUnread} className={chip(unreadOnly)} aria-pressed={unreadOnly}>
-          Unread only
-        </button>
-        <button
-          type="button"
-          onClick={() => markAll.mutate()}
-          className="ml-auto text-xs font-medium text-brand-700 hover:underline"
-        >
-          Mark all read
-        </button>
+        }
+      />
+
+      <div className="mb-4 space-y-2">
+        <div className="scroll-thin flex gap-1 overflow-x-auto pb-1">
+          <button
+            type="button"
+            onClick={() => pickType('all')}
+            className={`shrink-0 rounded-full px-3 py-1 text-xs font-medium transition ${
+              type === 'all' ? 'bg-stone-900 text-white' : 'bg-white text-stone-600 ring-1 ring-stone-200 hover:bg-stone-100'
+            }`}
+          >
+            All types
+          </button>
+          {TYPE_ORDER.map((t) => (
+            <button
+              key={t}
+              type="button"
+              onClick={() => pickType(t)}
+              className={`shrink-0 rounded-full px-3 py-1 text-xs font-medium transition ${
+                type === t ? 'bg-stone-900 text-white' : 'bg-white text-stone-600 ring-1 ring-stone-200 hover:bg-stone-100'
+              }`}
+            >
+              {TYPE_LABELS[t]}
+            </button>
+          ))}
+        </div>
+        <div className="flex items-center gap-2">
+          <button
+            type="button"
+            onClick={toggleUnread}
+            aria-pressed={unreadOnly}
+            className={`inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-xs font-medium transition ${
+              unreadOnly ? 'bg-brand-500 text-white' : 'bg-white text-stone-600 ring-1 ring-stone-200 hover:bg-stone-100'
+            }`}
+          >
+            <span className={`h-1.5 w-1.5 rounded-full ${unreadOnly ? 'bg-white' : 'bg-brand-500'}`} />
+            Unread only
+            {unreadCount > 0 && <span className="tabular-nums">({unreadCount})</span>}
+          </button>
+        </div>
       </div>
 
-      {isLoading && <PpcFeedback state="loading" compact />}
-      {error && <PpcFeedback state="error" compact message={`Could not load notifications: ${error.message}`} />}
-      {notifications && notifications.length === 0 && <PpcFeedback state="all-clear" compact />}
+      {isLoading && <LoadingBlock rows={4} />}
+      {error && (
+        <div className="rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 text-sm text-rose-700">
+          Could not load notifications: {error.message}
+        </div>
+      )}
+      {notifications && notifications.length === 0 && (
+        <EmptyState
+          icon="bell"
+          title={unreadOnly ? 'No unread notifications' : 'Nothing here yet'}
+          description={unreadOnly ? 'You are all caught up.' : 'Alerts about tasks, reminders and mentions will appear here.'}
+          art="/ppc-assets/all-clear.svg"
+        />
+      )}
 
       {notifications && notifications.length > 0 && (
-        <div className="overflow-hidden rounded-lg border border-stone-200 bg-white shadow-sm">
+        <div className="card overflow-hidden">
           <ul className="divide-y divide-stone-100">
             {notifications.map((n) => (
               <li key={n.id} className={n.read_at ? 'opacity-60' : ''}>
@@ -91,14 +125,18 @@ export function NotificationsPage() {
                     <span className="flex items-center gap-2">
                       <span className="truncate text-sm font-medium text-stone-900">{n.title}</span>
                       {!n.read_at && <span className="h-1.5 w-1.5 shrink-0 rounded-full bg-brand-500" aria-label="Unread" />}
-                      <span className="ml-auto shrink-0 rounded-full bg-stone-100 px-2 py-0.5 text-[11px] font-medium text-stone-600">
-                        {TYPE_LABELS[n.type]}
+                      <span className="ml-auto shrink-0">
+                        <Badge tone="neutral">{TYPE_LABELS[n.type]}</Badge>
                       </span>
                     </span>
-                    {n.body && <span className="mt-0.5 block text-sm text-stone-600">{n.body}</span>}
-                    <span className="mt-1 block text-xs tabular-nums text-stone-400">
+                    {n.body && <span className="mt-0.5 block text-sm leading-relaxed text-stone-600">{n.body}</span>}
+                    <span className="mt-1 flex items-center gap-2 text-[11px] tabular-nums text-stone-400">
                       {new Date(n.created_at).toLocaleString('en-IN', { timeZone: 'Asia/Kolkata' })}
-                      {n.task_id && <span className="ml-2 text-brand-700">View task →</span>}
+                      {n.task_id && (
+                        <span className="inline-flex items-center gap-0.5 font-medium text-brand-700">
+                          View task <Icon name="arrowRight" size={10} />
+                        </span>
+                      )}
                     </span>
                   </span>
                 </button>
@@ -107,11 +145,7 @@ export function NotificationsPage() {
           </ul>
           {notifications.length >= limit && (
             <div className="border-t border-stone-100 p-3 text-center">
-              <button
-                type="button"
-                onClick={() => setLimit((l) => l + PAGE_SIZE)}
-                className="rounded-lg border border-stone-300 bg-white px-4 py-1.5 text-sm font-medium text-stone-700 transition hover:bg-stone-50 active:scale-[0.98]"
-              >
+              <button type="button" onClick={() => setLimit((l) => l + PAGE_SIZE)} className="btn btn-ghost btn-sm">
                 Load more
               </button>
             </div>

@@ -1,6 +1,8 @@
 import { useState } from 'react'
 import { useCalendar, useClearWorkday, useSetWorkday } from '../../hooks/useCalendar'
 import { useMyPermissions } from '../../hooks/usePermissions'
+import { Icon } from '../../components/icons'
+import { PageHeader } from '../../components/ui'
 
 const WEEKDAYS = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat']
 
@@ -70,111 +72,128 @@ export function CalendarPage() {
   }
 
   const segment = (active: boolean, tone: 'working' | 'holiday') =>
-    `rounded-lg px-3 py-2 text-sm font-medium transition ${
+    `flex-1 rounded-lg px-3 py-2 text-sm font-medium transition ${
       active
         ? tone === 'working'
           ? 'bg-emerald-600 text-white shadow-sm'
-          : 'bg-red-600 text-white shadow-sm'
-        : 'border border-stone-300 bg-white text-stone-700 hover:bg-stone-50'
+          : 'bg-rose-600 text-white shadow-sm'
+        : 'border border-stone-200 bg-white text-stone-700 hover:bg-stone-50'
     }`
 
   return (
-    <div className="max-w-4xl">
-      <h1 className="mb-1 text-xl font-semibold tracking-tight">Working calendar</h1>
-      <p className="mb-6 text-sm text-stone-500">
-        Click any day to set it as a working day or a holiday. Weekends are holidays by default.
-      </p>
+    <div className="mx-auto max-w-5xl">
+      <PageHeader
+        icon="calendar"
+        eyebrow="Planning"
+        title="Working calendar"
+        description="Click any day to set it as a working day or a holiday. Weekends are holidays by default."
+      />
 
       <div className="grid gap-4 lg:grid-cols-[1fr_320px]">
-        <div className="rounded-lg border border-stone-200 bg-white p-5">
-          <div className="mb-4 flex items-center gap-3">
+        <section className="card animate-rise overflow-hidden">
+          <div className="flex flex-wrap items-center gap-2 border-b border-stone-100 px-3.5 py-2.5">
             <button
               type="button"
               onClick={() => setAnchor(new Date(year, month - 1, 1))}
-              className="rounded-lg border border-stone-300 px-3 py-1 text-sm hover:bg-stone-100"
+              className="btn btn-ghost btn-icon btn-sm"
               aria-label="Previous month"
             >
-              ←
+              <Icon name="chevronLeft" size={15} />
             </button>
-            <span className="text-sm font-semibold">{monthLabel}</span>
+            <span className="min-w-[9.5rem] text-center text-sm font-semibold text-stone-900">{monthLabel}</span>
             <button
               type="button"
               onClick={() => setAnchor(new Date(year, month + 1, 1))}
-              className="rounded-lg border border-stone-300 px-3 py-1 text-sm hover:bg-stone-100"
+              className="btn btn-ghost btn-icon btn-sm"
               aria-label="Next month"
             >
-              →
+              <Icon name="chevronRight" size={15} />
             </button>
             <button
               type="button"
               onClick={() => setAnchor(new Date())}
-              className="ml-auto rounded-lg border border-stone-300 px-3 py-1 text-xs text-stone-600 hover:bg-stone-100"
+              className="btn btn-ghost btn-sm ml-auto"
             >
               Today
             </button>
           </div>
 
-          <div className="grid grid-cols-7 gap-1 text-center text-xs font-medium uppercase tracking-wide text-stone-400">
-            {WEEKDAYS.map((w) => (
-              <div key={w} className="py-1">{w}</div>
-            ))}
-          </div>
-          <div className="grid grid-cols-7 gap-1">
-            {Array.from({ length: leading }).map((_, i) => (
-              <div key={`lead-${i}`} />
-            ))}
-            {days.map((d) => {
-              const key = keyOf(d)
-              const row = byDate.get(key)
-              const weekend = d.getDay() === 0 || d.getDay() === 6
-              const workday = row ? row.is_workday : !weekend
-              const isSelected = selected === key
-              return (
-                <button
-                  key={key}
-                  type="button"
-                  onClick={() => selectDay(d)}
-                  aria-pressed={isSelected}
-                  className={`relative flex h-16 flex-col items-center justify-center rounded-lg border text-sm transition ${
-                    workday
-                      ? 'border-stone-200 bg-white text-stone-900 hover:border-brand-400'
-                      : 'border-stone-100 bg-stone-100 text-stone-500 hover:border-red-300'
-                  } ${row ? (row.is_workday ? 'ring-1 ring-brand-400' : 'bg-red-50/70 ring-1 ring-red-300') : ''} ${
-                    isSelected ? 'border-brand-600 ring-2 ring-brand-600' : ''
-                  } ${key === todayKey ? 'font-bold' : ''}`}
-                >
-                  <span className="tabular-nums">{d.getDate()}</span>
-                  {row ? (
-                    <span className={`mt-0.5 text-[10px] font-medium ${row.is_workday ? 'text-brand-700' : 'text-red-600'}`}>
-                      {row.is_workday ? 'working' : 'holiday'}
-                    </span>
-                  ) : (
-                    weekend && <span className="mt-0.5 text-[10px] text-stone-400">off</span>
-                  )}
-                  {key === todayKey && (
-                    <span className="absolute right-1.5 top-1.5 h-1.5 w-1.5 rounded-full bg-brand-500" aria-hidden="true" />
-                  )}
-                </button>
-              )
-            })}
-          </div>
+          <div className="p-3 sm:p-4">
+            <div className="grid grid-cols-7 gap-1 text-center text-[11px] font-semibold uppercase tracking-wide text-stone-400">
+              {WEEKDAYS.map((w) => (
+                <div key={w} className="py-1.5">{w}</div>
+              ))}
+            </div>
+            <div className="mt-0.5 grid grid-cols-7 gap-1">
+              {Array.from({ length: leading }).map((_, i) => (
+                <div key={`lead-${i}`} />
+              ))}
+              {days.map((d) => {
+                const key = keyOf(d)
+                const row = byDate.get(key)
+                const weekend = d.getDay() === 0 || d.getDay() === 6
+                const workday = row ? row.is_workday : !weekend
+                const isSelected = selected === key
+                const isToday = key === todayKey
+                const ring = isSelected
+                  ? 'ring-2 ring-brand-500'
+                  : isToday
+                    ? 'ring-1 ring-stone-900/60'
+                    : row
+                      ? row.is_workday
+                        ? 'ring-1 ring-brand-300'
+                        : 'ring-1 ring-rose-200'
+                      : ''
+                return (
+                  <button
+                    key={key}
+                    type="button"
+                    onClick={() => selectDay(d)}
+                    aria-pressed={isSelected}
+                    className={`relative flex h-16 flex-col items-center justify-center rounded-xl border text-sm transition ${ring} ${
+                      workday
+                        ? 'border-stone-200 bg-white text-stone-900 hover:border-brand-400 hover:shadow-sm'
+                        : 'border-transparent bg-stone-100/80 text-stone-500 hover:bg-stone-100'
+                    } ${row ? (row.is_workday ? 'border-brand-200 bg-brand-50/50' : 'border-rose-200 bg-rose-50/70') : ''} ${
+                      isSelected ? 'border-brand-500 bg-white shadow-sm' : ''
+                    } ${isToday ? 'font-bold' : ''}`}
+                  >
+                    <span className="tabular-nums">{d.getDate()}</span>
+                    {row ? (
+                      <span className={`mt-0.5 text-[10px] font-medium ${row.is_workday ? 'text-brand-700' : 'text-rose-600'}`}>
+                        {row.is_workday ? 'working' : 'holiday'}
+                      </span>
+                    ) : (
+                      weekend && <span className="mt-0.5 text-[10px] text-stone-400">off</span>
+                    )}
+                    {isToday && (
+                      <span className="absolute right-1.5 top-1.5 h-1.5 w-1.5 rounded-full bg-brand-500" aria-hidden="true" />
+                    )}
+                  </button>
+                )
+              })}
+            </div>
 
-          <div className="mt-4 flex flex-wrap items-center gap-3 text-[11px] text-stone-500">
-            <span className="flex items-center gap-1"><span className="h-2.5 w-2.5 rounded-sm border border-stone-300 bg-white" /> working day</span>
-            <span className="flex items-center gap-1"><span className="h-2.5 w-2.5 rounded-sm bg-stone-100" /> weekend / holiday</span>
-            <span className="flex items-center gap-1"><span className="h-2.5 w-2.5 rounded-sm bg-red-50 ring-1 ring-red-300" /> holiday override</span>
-            <span className="flex items-center gap-1"><span className="h-2.5 w-2.5 rounded-sm bg-white ring-1 ring-brand-400" /> working override</span>
+            <div className="mt-3.5 flex flex-wrap items-center gap-x-4 gap-y-2 border-t border-stone-100 pt-3 text-[11px] text-stone-500">
+              <span className="flex items-center gap-1.5"><span className="h-2.5 w-2.5 rounded-sm border border-stone-300 bg-white" /> working day</span>
+              <span className="flex items-center gap-1.5"><span className="h-2.5 w-2.5 rounded-sm bg-stone-200" /> weekend / holiday</span>
+              <span className="flex items-center gap-1.5"><span className="h-2.5 w-2.5 rounded-sm bg-rose-50 ring-1 ring-rose-300" /> holiday override</span>
+              <span className="flex items-center gap-1.5"><span className="h-2.5 w-2.5 rounded-sm bg-brand-50 ring-1 ring-brand-400" /> working override</span>
+            </div>
           </div>
-        </div>
+        </section>
 
         <div className="space-y-4">
-          <div className="rounded-lg border border-stone-200 bg-white p-5">
-            <p className="text-xs font-semibold uppercase tracking-wide text-stone-500">Selected day</p>
+          <section className="card animate-rise delay-1 p-4">
+            <p className="eyebrow">Selected day</p>
             {selected ? (
-              <>
-                <p className="mt-1 text-sm font-semibold text-stone-900">{labelOf(selected)}</p>
+              <div key={selected} className="animate-pop">
+                <p className="mt-1 flex items-center gap-1.5 text-sm font-semibold text-stone-900">
+                  <Icon name="calendar" size={14} className="text-stone-400" />
+                  {labelOf(selected)}
+                </p>
 
-                <div className="mt-4 grid grid-cols-2 gap-2" role="radiogroup" aria-label="Day type">
+                <div className="mt-4 flex gap-2" role="radiogroup" aria-label="Day type">
                   <button
                     type="button"
                     role="radio"
@@ -195,7 +214,7 @@ export function CalendarPage() {
                   </button>
                 </div>
 
-                <label htmlFor="day-note" className="mt-4 block text-sm font-medium text-stone-700">
+                <label htmlFor="day-note" className="label mt-4">
                   Note (optional)
                 </label>
                 <input
@@ -203,7 +222,7 @@ export function CalendarPage() {
                   value={note}
                   onChange={(e) => setNote(e.target.value)}
                   placeholder="e.g. Diwali, maintenance shutdown"
-                  className="mt-1 w-full rounded-lg border border-stone-300 bg-white px-3 py-2 text-sm text-stone-900 placeholder:text-stone-500 transition focus:border-brand-500 focus:outline-none focus:ring-2 focus:ring-brand-500/20"
+                  className="field mt-1"
                 />
 
                 <div className="mt-4 flex flex-wrap gap-2">
@@ -211,7 +230,7 @@ export function CalendarPage() {
                     type="button"
                     onClick={save}
                     disabled={setWorkday.isPending || !canManage}
-                    className="rounded-lg bg-stone-900 px-4 py-2 text-sm font-medium text-white transition hover:bg-stone-800 active:scale-[0.98] disabled:opacity-60"
+                    className="btn btn-primary"
                   >
                     {setWorkday.isPending ? 'Saving…' : 'Save day'}
                   </button>
@@ -220,42 +239,42 @@ export function CalendarPage() {
                       type="button"
                       onClick={clearSelected}
                       disabled={clear.isPending || !canManage}
-                      className="rounded-lg border border-stone-300 px-4 py-2 text-sm font-medium text-stone-700 transition hover:bg-stone-50 active:scale-[0.98] disabled:opacity-60"
+                      className="btn btn-ghost"
                     >
                       Clear override
                     </button>
                   )}
                 </div>
                 {!canManage && (
-                  <p className="mt-3 rounded-lg bg-amber-50 px-3 py-2 text-xs text-amber-800">
+                  <p className="mt-3 rounded-lg bg-amber-50 px-3 py-2 text-xs leading-relaxed text-amber-800">
                     You can view the calendar but not change it (calendar.manage right is required).
                   </p>
                 )}
                 <p className="mt-3 text-xs text-stone-500">
                   Weekends count as holidays unless you mark them as working.
                 </p>
-              </>
+              </div>
             ) : (
-              <p className="mt-2 text-sm text-stone-500">Pick a day on the calendar to set it as working or holiday.</p>
+              <p className="mt-2 text-sm leading-relaxed text-stone-500">Pick a day on the calendar to set it as working or holiday.</p>
             )}
-          </div>
+          </section>
 
-          <div className="overflow-hidden rounded-lg border border-stone-200 bg-white">
-            <div className="flex items-center justify-between border-b border-stone-200 px-4 py-2.5">
+          <section className="card animate-rise delay-2 overflow-hidden">
+            <div className="flex items-center justify-between border-b border-stone-100 px-4 py-2.5">
               <span className="text-sm font-semibold text-stone-900">Overrides this month</span>
-              <span className="text-xs tabular-nums text-stone-500">{overrides.length}</span>
+              <span className="rounded-full bg-stone-100 px-2 py-0.5 text-xs font-semibold tabular-nums text-stone-600">{overrides.length}</span>
             </div>
-            <ul className="max-h-64 divide-y divide-stone-100 overflow-y-auto">
+            <ul className="scroll-thin max-h-64 divide-y divide-stone-100 overflow-y-auto">
               {overrides.length === 0 && (
-                <li className="px-4 py-4 text-sm text-stone-500">
+                <li className="px-4 py-5 text-sm text-stone-500">
                   No overrides yet. Weekends are holidays automatically.
                 </li>
               )}
               {overrides.map((r) => (
-                <li key={r.date} className="flex items-center gap-2 px-4 py-2">
+                <li key={r.date} className="flex items-center gap-2 px-4 py-2.5 transition hover:bg-stone-50/70">
                   <span
                     className={`shrink-0 rounded-full px-2 py-0.5 text-[11px] font-semibold ${
-                      r.is_workday ? 'bg-emerald-100 text-emerald-800' : 'bg-red-100 text-red-700'
+                      r.is_workday ? 'bg-emerald-100 text-emerald-800' : 'bg-rose-100 text-rose-700'
                     }`}
                   >
                     {r.is_workday ? 'Working' : 'Holiday'}
@@ -274,14 +293,14 @@ export function CalendarPage() {
                   <button
                     type="button"
                     onClick={() => clear.mutate(r.date)}
-                    className="ml-auto shrink-0 text-xs text-red-600 hover:underline"
+                    className="ml-auto shrink-0 text-xs font-medium text-rose-600 hover:underline"
                   >
                     remove
                   </button>
                 </li>
               ))}
             </ul>
-          </div>
+          </section>
         </div>
       </div>
     </div>

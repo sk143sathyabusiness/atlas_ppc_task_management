@@ -3,10 +3,7 @@ import { useDepartments } from '../hooks/useDepartments'
 import { useMyPermissions } from '../hooks/usePermissions'
 import { useDeleteTask, useUpdateTask } from '../hooks/useTasks'
 import type { TaskWithDepartment } from '../lib/types'
-
-const input =
-  'mt-1 w-full rounded-lg border border-stone-300 bg-white px-3 py-2 text-sm text-stone-900 placeholder:text-stone-400 focus:border-brand-500 focus:outline-none focus:ring-2 focus:ring-brand-500/20'
-const label = 'block text-sm font-medium text-stone-800'
+import { Icon } from './icons'
 
 export function TaskEditor({ task, onDeleted }: { task: TaskWithDepartment; onDeleted: () => void }) {
   const { data: departments } = useDepartments()
@@ -43,23 +40,30 @@ export function TaskEditor({ task, onDeleted }: { task: TaskWithDepartment; onDe
     const canDelete = has('tasks.delete')
     if (!canEdit && !canStatus && !canDelete) return null
     return (
-      <div className="flex flex-wrap gap-2">
+      <div className="space-y-2">
         {canEdit && (
           <button
             type="button"
             onClick={() => setEditing(true)}
-            className="rounded-lg border border-stone-300 px-3 py-1.5 text-sm text-stone-700 transition hover:bg-stone-100"
+            className="group flex w-full items-center gap-2.5 rounded-xl border border-stone-200 bg-white px-3 py-2 text-left text-sm font-medium text-stone-800 transition hover:border-stone-300 hover:bg-stone-50"
           >
-            Edit task
+            <span className="grid h-7 w-7 shrink-0 place-items-center rounded-lg bg-stone-900 text-white transition group-hover:scale-105">
+              <Icon name="settings" size={14} />
+            </span>
+            <span className="min-w-0 flex-1">Edit task</span>
+            <Icon name="chevronRight" size={14} className="text-stone-300 transition group-hover:translate-x-0.5 group-hover:text-stone-500" />
           </button>
         )}
         {canStatus && task.status !== 'cancelled' && task.status !== 'completed' && (
           <button
             type="button"
             onClick={() => update.mutate({ id: task.id, status: 'cancelled' })}
-            className="rounded-lg border border-amber-200 px-3 py-1.5 text-sm text-amber-700 transition hover:bg-amber-50"
+            className="flex w-full items-center gap-2.5 rounded-xl px-3 py-2 text-left text-sm font-medium text-amber-700 transition hover:bg-amber-50"
           >
-            Cancel task
+            <span className="grid h-7 w-7 shrink-0 place-items-center rounded-lg bg-amber-100 text-amber-700">
+              <Icon name="x" size={14} />
+            </span>
+            <span className="min-w-0 flex-1">Cancel task</span>
           </button>
         )}
         {canDelete && (
@@ -70,9 +74,12 @@ export function TaskEditor({ task, onDeleted }: { task: TaskWithDepartment; onDe
                 remove.mutate(task.id, { onSuccess: onDeleted })
               }
             }}
-            className="rounded-lg border border-red-200 px-3 py-1.5 text-sm text-red-600 transition hover:bg-red-50"
+            className="flex w-full items-center gap-2.5 rounded-xl px-3 py-2 text-left text-sm font-medium text-rose-600 transition hover:bg-rose-50"
           >
-            Delete
+            <span className="grid h-7 w-7 shrink-0 place-items-center rounded-lg bg-rose-100 text-rose-600">
+              <Icon name="archive" size={14} />
+            </span>
+            <span className="min-w-0 flex-1">Delete</span>
           </button>
         )}
       </div>
@@ -80,51 +87,78 @@ export function TaskEditor({ task, onDeleted }: { task: TaskWithDepartment; onDe
   }
 
   return (
-    <form onSubmit={onSubmit} className="rounded-lg border border-stone-200 bg-white p-5">
-      <div className="grid gap-4 sm:grid-cols-2">
+    <form onSubmit={onSubmit} className="card animate-pop overflow-hidden">
+      <div className="flex items-center gap-2 border-b border-stone-100 bg-stone-50/60 px-4 py-2.5">
+        <Icon name="settings" size={15} className="text-brand-600" />
+        <h2 className="text-sm font-semibold text-stone-900">Edit task</h2>
+        <button
+          type="button"
+          onClick={() => setEditing(false)}
+          aria-label="Close form"
+          className="ml-auto rounded-lg p-1 text-stone-400 transition hover:bg-stone-200 hover:text-stone-700"
+        >
+          <Icon name="x" size={15} />
+        </button>
+      </div>
+
+      <div className="grid gap-3 p-4 sm:grid-cols-2">
         <div className="sm:col-span-2">
-          <label htmlFor="edit-title" className={label}>Title</label>
-          <input id="edit-title" name="title" required defaultValue={task.title} className={input} />
+          <label htmlFor="edit-title" className="label">Title</label>
+          <input id="edit-title" name="title" required defaultValue={task.title} className="field mt-1" />
         </div>
         <div>
-          <label htmlFor="edit-style" className={label}>Style ref</label>
-          <input id="edit-style" name="style_ref" defaultValue={task.style_ref ?? ''} className={input} />
+          <label htmlFor="edit-style" className="label">Style ref</label>
+          <input id="edit-style" name="style_ref" defaultValue={task.style_ref ?? ''} className="field mt-1" />
         </div>
         <div>
-          <label htmlFor="edit-quantity" className={label}>Quantity (units)</label>
-          <input id="edit-quantity" name="quantity" type="number" min={task.done || 1} required defaultValue={task.quantity} className={input} />
+          <label htmlFor="edit-quantity" className="label">Quantity (units)</label>
+          <input
+            id="edit-quantity"
+            name="quantity"
+            type="number"
+            min={task.done || 1}
+            required
+            defaultValue={task.quantity}
+            className="field mt-1"
+          />
         </div>
         <div>
-          <label htmlFor="edit-department" className={label}>Department</label>
-          <select id="edit-department" name="department_id" required defaultValue={task.department_id} className={input}>
+          <label htmlFor="edit-department" className="label">Department</label>
+          <select id="edit-department" name="department_id" required defaultValue={task.department_id} className="field mt-1">
             {departments?.filter((d) => d.is_assignable).map((d) => (
               <option key={d.id} value={d.id}>{d.name}</option>
             ))}
           </select>
         </div>
         <div>
-          <label htmlFor="edit-priority" className={label}>Priority</label>
-          <select id="edit-priority" name="priority" defaultValue={String(task.priority)} className={input}>
+          <label htmlFor="edit-priority" className="label">Priority</label>
+          <select id="edit-priority" name="priority" defaultValue={String(task.priority)} className="field mt-1">
             {[1, 2, 3, 4, 5].map((p) => (
               <option key={p} value={p}>{p}{p === 1 ? ' (highest)' : ''}</option>
             ))}
           </select>
         </div>
         <div>
-          <label htmlFor="edit-start" className={label}>Planned start</label>
-          <input id="edit-start" name="planned_start" type="date" defaultValue={task.planned_start ?? ''} className={input} />
+          <label htmlFor="edit-start" className="label">Planned start</label>
+          <input id="edit-start" name="planned_start" type="date" defaultValue={task.planned_start ?? ''} className="field mt-1" />
         </div>
         <div>
-          <label htmlFor="edit-end" className={label}>Planned end</label>
-          <input id="edit-end" name="planned_end" type="date" defaultValue={task.planned_end ?? ''} className={input} />
+          <label htmlFor="edit-end" className="label">Planned end</label>
+          <input id="edit-end" name="planned_end" type="date" defaultValue={task.planned_end ?? ''} className="field mt-1" />
         </div>
       </div>
-      {error && <p className="mt-3 text-sm text-red-600">{error}</p>}
-      <div className="mt-4 flex gap-2">
-        <button type="submit" disabled={update.isPending} className="rounded-lg bg-stone-900 px-4 py-2 text-sm font-medium text-white transition hover:bg-stone-800 active:scale-[0.98] disabled:opacity-60">
+
+      {error && (
+        <p className="mx-4 mb-3 flex items-start gap-1.5 rounded-lg bg-rose-50 px-3 py-2 text-sm text-rose-700">
+          <Icon name="alert" size={14} className="mt-0.5 shrink-0" /> {error}
+        </p>
+      )}
+
+      <div className="flex items-center gap-2 border-t border-stone-100 bg-stone-50/60 px-4 py-3">
+        <button type="submit" disabled={update.isPending} className="btn btn-primary">
           {update.isPending ? 'Saving…' : 'Save'}
         </button>
-        <button type="button" onClick={() => setEditing(false)} className="rounded-lg border border-stone-300 px-4 py-2 text-sm text-stone-700 transition hover:bg-stone-100">
+        <button type="button" onClick={() => setEditing(false)} className="btn btn-ghost">
           Cancel
         </button>
       </div>

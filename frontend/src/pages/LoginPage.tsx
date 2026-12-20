@@ -2,29 +2,18 @@ import { useState, type FormEvent } from 'react'
 import { Navigate } from 'react-router-dom'
 import { useAuth } from '../hooks/useAuth'
 import { supabase } from '../lib/supabase'
-import { ROLE_LABELS, ROLE_ORDER } from '../lib/roles'
+import { Icon } from '../components/icons'
+import { ROLE_LABELS, ROLE_ORDER, roleProfile } from '../lib/roles'
 import type { UserRole } from '../lib/types'
 
-const input =
-  'mt-1 w-full rounded-lg border border-stone-300 bg-white px-3 py-2 text-sm text-stone-900 placeholder:text-stone-500 transition focus:border-brand-500 focus:outline-none focus:ring-2 focus:ring-brand-500/20'
-
-const FEATURES: { title: string; body: string }[] = [
-  { title: 'Assign work', body: 'Tasks go to departments with a target quantity.' },
-  { title: 'Track progress', body: 'Reported units roll up against the target.' },
-  { title: 'Reminders', body: 'Nudges keep running until the work is done.' },
-  { title: 'Escalation', body: 'Overdue tasks climb the chain automatically.' },
-  { title: 'Insights', body: 'Forecasts and department workload at a glance.' },
-  { title: 'Roles & approval', body: 'Admins approve accounts and set access levels.' },
+const FEATURES: { icon: 'target' | 'trending' | 'bell' | 'alert' | 'insights' | 'shield'; title: string; body: string }[] = [
+  { icon: 'target', title: 'Assign work', body: 'Tasks go to departments with a target quantity.' },
+  { icon: 'trending', title: 'Track progress', body: 'Reported units roll up against the target.' },
+  { icon: 'bell', title: 'Reminders', body: 'Nudges keep running until the work is done.' },
+  { icon: 'alert', title: 'Escalation', body: 'Overdue tasks climb the chain automatically.' },
+  { icon: 'insights', title: 'Insights', body: 'Forecasts and department workload at a glance.' },
+  { icon: 'shield', title: 'Roles & approval', body: 'Admins approve accounts and set access levels.' },
 ]
-
-const ROLE_SUMMARY: Record<UserRole, string> = {
-  master_admin: 'Full control',
-  admin: 'Approves accounts',
-  ppc: 'Plans & assigns',
-  management: 'Oversight',
-  hod: 'Leads a department',
-  member: 'Works on tasks',
-}
 
 const FLOW = ['Create account', 'Confirm email', 'Admin approves', 'Sign in', 'Get tasks & alerts']
 
@@ -35,8 +24,10 @@ export function LoginPage() {
   const [mode, setMode] = useState<Mode>('signin')
   const [email, setEmail] = useState('')
   const [password, setPassword] = useState('')
+  const [showPassword, setShowPassword] = useState(false)
   const [busy, setBusy] = useState(false)
   const [message, setMessage] = useState<{ kind: 'ok' | 'err'; text: string } | null>(null)
+  const [activeRole, setActiveRole] = useState<UserRole>('ppc')
 
   if (loading) return null
   if (session) return <Navigate to="/" replace />
@@ -91,95 +82,114 @@ export function LoginPage() {
     if (error) setMessage({ kind: 'err', text: error.message })
   }
 
+  const role = roleProfile(activeRole)
+
   return (
-    <div className="grid min-h-[100dvh] bg-stone-50 lg:grid-cols-2">
-      <div className="relative hidden max-h-[100dvh] flex-col gap-8 overflow-y-auto bg-gradient-to-br from-brand-600 via-brand-700 to-brand-900 p-10 text-white lg:flex xl:p-12">
-        <div className="pointer-events-none absolute inset-0" aria-hidden="true">
-          <div className="animate-soft-pulse absolute -right-24 -top-24 h-72 w-72 rounded-full bg-brand-300/30 blur-3xl" />
-          <div className="absolute -bottom-32 -left-16 h-80 w-80 rounded-full bg-yellow-300/20 blur-3xl" />
-          <div className="absolute right-10 top-1/2 h-40 w-40 rounded-full bg-brand-200/20 blur-2xl" />
-          <span className="absolute -bottom-8 right-4 select-none text-[120px] font-bold leading-none tracking-tighter text-white/[0.06]">
-            ATLAS
-          </span>
-        </div>
+    <div className="grid min-h-[100dvh] bg-paper lg:grid-cols-[1.15fr_1fr]">
+      {/* brand panel */}
+      <div className="relative hidden flex-col justify-between overflow-hidden bg-stone-950 p-10 text-white lg:flex xl:p-12">
+        <div className="bg-grid pointer-events-none absolute inset-0 opacity-[0.07]" aria-hidden="true" />
+        <div className="pointer-events-none absolute -right-32 -top-32 h-96 w-96 rounded-full bg-brand-500/25 blur-3xl" aria-hidden="true" />
+        <div className="pointer-events-none absolute -bottom-40 -left-20 h-96 w-96 rounded-full bg-violet-600/20 blur-3xl" aria-hidden="true" />
+        <span className="pointer-events-none absolute -bottom-10 right-2 select-none text-[140px] font-bold leading-none tracking-tighter text-white/[0.04]" aria-hidden="true">
+          ATLAS
+        </span>
+
         <div className="animate-rise relative z-10 flex items-center gap-3">
-          <img src="/atlas-logo.jpeg" alt="" className="h-9 w-9 rounded-lg object-cover ring-1 ring-white/40" />
-          <span className="text-sm font-semibold tracking-tight">Atlas <span className="text-brand-100">Tasks</span></span>
+          <img src="/atlas-logo.jpeg" alt="" className="h-10 w-10 rounded-xl object-cover ring-1 ring-white/25" />
+          <div>
+            <p className="text-sm font-semibold leading-tight tracking-tight">Atlas Tasks</p>
+            <p className="text-[11px] leading-tight text-white/50">Production control</p>
+          </div>
         </div>
 
-        <div className="animate-rise animate-rise-1 relative z-10">
-          <h2 className="max-w-md text-3xl font-semibold leading-tight tracking-tight">
-            Plan the floor. Track every piece. Close every task.
+        <div className="animate-rise delay-1 relative z-10 max-w-lg">
+          <h2 className="text-[34px] font-semibold leading-[1.1] tracking-tight">
+            Plan the floor.<br />
+            Track every piece.<br />
+            <span className="bg-gradient-to-r from-brand-300 to-brand-500 bg-clip-text text-transparent">Close every task.</span>
           </h2>
-          <p className="mt-3 max-w-md text-sm leading-relaxed text-brand-100">
+          <p className="mt-4 max-w-md text-sm leading-relaxed text-white/60">
             Production planning assigns work to departments, and reminders keep running until the
             reported quantity matches the target.
           </p>
         </div>
 
-        <ul className="relative z-10 grid max-w-xl grid-cols-2 gap-2.5">
-          {FEATURES.map((f, i) => (
+        <ul className="animate-rise delay-2 relative z-10 grid max-w-xl grid-cols-2 gap-2">
+          {FEATURES.map((f) => (
             <li
               key={f.title}
-              className={`animate-rise animate-rise-${Math.min(i % 3 + 1, 3)} group rounded-lg bg-brand-900/40 p-3 ring-1 ring-white/20 backdrop-blur-sm transition hover:-translate-y-0.5 hover:bg-brand-900/55 hover:ring-white/30`}
+              className="group rounded-xl border border-white/10 bg-white/[0.04] p-3 backdrop-blur-sm transition hover:border-white/20 hover:bg-white/[0.07]"
             >
               <p className="flex items-center gap-1.5 text-xs font-semibold text-white">
-                <span className="h-1.5 w-1.5 rounded-full bg-brand-300 transition group-hover:bg-yellow-300" aria-hidden="true" />
+                <Icon name={f.icon} size={13} className="text-brand-400" />
                 {f.title}
               </p>
-              <p className="mt-1 text-[11px] leading-relaxed text-brand-100">{f.body}</p>
+              <p className="mt-1 text-[11px] leading-relaxed text-white/50">{f.body}</p>
             </li>
           ))}
         </ul>
 
-        <div className="animate-rise animate-rise-2 relative z-10 max-w-xl">
-          <p className="text-[11px] font-semibold uppercase tracking-[0.16em] text-brand-100">Roles &amp; access</p>
-          <ul className="mt-2 flex flex-wrap gap-1.5">
+        {/* role explorer */}
+        <div className="animate-rise delay-3 relative z-10 max-w-xl">
+          <p className="mb-2 text-[11px] font-semibold uppercase tracking-[0.16em] text-white/40">Who does what</p>
+          <div className="flex flex-wrap gap-1.5">
             {ROLE_ORDER.map((r) => (
-              <li
+              <button
                 key={r}
-                className="rounded-full bg-brand-900/40 px-2.5 py-1 text-[11px] text-white ring-1 ring-white/20 transition hover:bg-brand-900/60 hover:ring-white/35"
+                type="button"
+                onClick={() => setActiveRole(r)}
+                aria-pressed={activeRole === r}
+                className={`rounded-full px-2.5 py-1 text-[11px] font-medium transition ${
+                  activeRole === r
+                    ? 'bg-white text-stone-900'
+                    : 'bg-white/[0.06] text-white/70 ring-1 ring-white/10 hover:bg-white/10 hover:text-white'
+                }`}
               >
-                <span className="font-semibold">{ROLE_LABELS[r]}</span>
-                <span className="text-brand-100"> · {ROLE_SUMMARY[r]}</span>
-              </li>
+                {ROLE_LABELS[r]}
+              </button>
             ))}
-          </ul>
-
-          <p className="mt-4 text-[11px] font-semibold uppercase tracking-[0.16em] text-brand-100">How it works</p>
-          <ol className="mt-2 flex flex-wrap items-center gap-x-1.5 gap-y-2">
-            {FLOW.map((step, i) => (
-              <li key={step} className="flex items-center gap-1.5">
-                <span className="flex items-center gap-1.5 rounded-full bg-brand-900/40 px-2.5 py-1 text-[11px] text-white ring-1 ring-white/20">
-                  <span className="grid h-4 w-4 place-items-center rounded-full bg-white text-[10px] font-bold text-brand-800">
-                    {i + 1}
-                  </span>
-                  {step}
-                </span>
-                {i < FLOW.length - 1 && <span className="text-brand-200" aria-hidden="true">→</span>}
-              </li>
-            ))}
-          </ol>
+          </div>
+          <div className="mt-2.5 rounded-xl border border-white/10 bg-white/[0.04] p-3 backdrop-blur-sm">
+            <p className="text-xs font-semibold text-white">{role.tagline}</p>
+            <p className="mt-1 text-[11px] leading-relaxed text-white/55">{role.purpose}</p>
+            <ul className="mt-2 grid gap-1 sm:grid-cols-2">
+              {role.duties.slice(0, 4).map((d) => (
+                <li key={d.title} className="flex items-start gap-1.5 text-[11px] text-white/60">
+                  <Icon name="check" size={11} className="mt-0.5 shrink-0 text-brand-400" />
+                  {d.title}
+                </li>
+              ))}
+            </ul>
+          </div>
         </div>
       </div>
 
-      <div className="flex items-center justify-center px-4 py-12">
+      {/* form panel */}
+      <div className="flex flex-col items-center justify-center px-4 py-12 sm:px-8">
         <div className="w-full max-w-sm">
-          <div className="mb-8 flex items-center gap-2 lg:hidden">
-            <img src="/atlas-logo.jpeg" alt="" className="h-8 w-8 rounded-lg object-cover ring-1 ring-stone-200" />
+          <div className="mb-8 flex items-center gap-2.5 lg:hidden">
+            <img src="/atlas-logo.jpeg" alt="" className="h-10 w-10 rounded-xl object-cover ring-1 ring-stone-200" />
             <div>
-              <p className="text-xs font-medium uppercase tracking-[0.18em] text-stone-500">Atlas</p>
-              <h1 className="text-xl font-semibold tracking-tight text-stone-900">Task management</h1>
+              <p className="text-[11px] font-medium uppercase tracking-[0.18em] text-stone-400">Atlas</p>
+              <h1 className="text-lg font-semibold leading-tight tracking-tight text-stone-900">Task management</h1>
             </div>
           </div>
 
-          <div className="mb-6 grid grid-cols-2 rounded-lg bg-stone-100 p-1 text-sm font-medium">
+          <h1 className="hidden text-2xl font-semibold tracking-tight text-stone-900 lg:block">
+            {mode === 'signin' ? 'Welcome back' : 'Create your account'}
+          </h1>
+          <p className="mt-1 hidden text-sm text-stone-500 lg:block">
+            {mode === 'signin' ? 'Sign in to see your tasks and alerts.' : 'Use your Atlas mail id. An admin approves new accounts.'}
+          </p>
+
+          <div className="mb-5 mt-6 grid grid-cols-2 rounded-xl bg-stone-100 p-1 text-sm font-medium">
             {(['signin', 'signup'] as const).map((m) => (
               <button
                 key={m}
                 type="button"
                 onClick={() => switchMode(m)}
-                className={`rounded-md px-3 py-1.5 transition ${
+                className={`rounded-lg px-3 py-1.5 transition ${
                   mode === m ? 'bg-white text-stone-900 shadow-sm' : 'text-stone-500 hover:text-stone-800'
                 }`}
               >
@@ -188,65 +198,78 @@ export function LoginPage() {
             ))}
           </div>
 
-          <form onSubmit={onPassword} className="rounded-lg border border-stone-200 bg-white p-6 shadow-sm">
-            <div className="mb-5 h-1 w-full rounded-full bg-gradient-to-r from-brand-500 via-brand-600 to-brand-800" />
-            <label htmlFor="email" className="block text-sm font-medium text-stone-800">Work email</label>
-            <input
-              id="email"
-              type="email"
-              required
-              value={email}
-              onChange={(e) => setEmail(e.target.value)}
-              placeholder="you@factory.com"
-              className={input}
-            />
+          <form onSubmit={onPassword} className="card p-5">
+            <div className="mb-5 h-1 w-full rounded-full bg-gradient-to-r from-brand-400 via-brand-600 to-brand-800" />
 
-            <label htmlFor="password" className="mt-4 block text-sm font-medium text-stone-800">Password</label>
-            <input
-              id="password"
-              type="password"
-              required
-              minLength={6}
-              value={password}
-              onChange={(e) => setPassword(e.target.value)}
-              placeholder="••••••••"
-              className={input}
-            />
+            <label htmlFor="email" className="label">Work email</label>
+            <div className="relative mt-1">
+              <Icon name="mail" size={15} className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-stone-400" />
+              <input
+                id="email"
+                type="email"
+                required
+                value={email}
+                onChange={(e) => setEmail(e.target.value)}
+                placeholder="name@atlas.com"
+                className="field pl-9"
+              />
+            </div>
+
+            <label htmlFor="password" className="label mt-4">Password</label>
+            <div className="relative mt-1">
+              <Icon name="lock" size={15} className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-stone-400" />
+              <input
+                id="password"
+                type={showPassword ? 'text' : 'password'}
+                required
+                minLength={6}
+                value={password}
+                onChange={(e) => setPassword(e.target.value)}
+                placeholder="••••••••"
+                className="field pl-9 pr-10"
+              />
+              <button
+                type="button"
+                onClick={() => setShowPassword((s) => !s)}
+                aria-label={showPassword ? 'Hide password' : 'Show password'}
+                className="absolute right-1.5 top-1/2 -translate-y-1/2 rounded-md p-1.5 text-stone-400 transition hover:bg-stone-100 hover:text-stone-700"
+              >
+                <Icon name={showPassword ? 'x' : 'check'} size={14} />
+              </button>
+            </div>
 
             <button
               type="submit"
               disabled={busy}
-              className="mt-5 w-full rounded-lg bg-stone-900 px-3 py-2 text-sm font-medium text-white transition hover:bg-stone-800 active:scale-[0.98] disabled:opacity-60"
+              className="btn btn-primary sheen mt-5 w-full py-2.5"
             >
               {busy ? 'Working…' : mode === 'signin' ? 'Sign in' : 'Create account'}
+              {!busy && <Icon name="arrowRight" size={15} />}
             </button>
 
             {message && (
-              <p className={`mt-3 text-sm ${message.kind === 'ok' ? 'text-emerald-700' : 'text-red-600'}`}>
+              <p
+                className={`mt-3 flex items-start gap-1.5 rounded-lg px-3 py-2 text-sm ${
+                  message.kind === 'ok' ? 'bg-emerald-50 text-emerald-700' : 'bg-rose-50 text-rose-700'
+                }`}
+              >
+                <Icon name={message.kind === 'ok' ? 'checkCircle' : 'alert'} size={14} className="mt-0.5 shrink-0" />
                 {message.text}
               </p>
             )}
 
             <div className="my-5 flex items-center gap-3">
               <div className="h-px flex-1 bg-stone-200" />
-              <span className="text-xs uppercase tracking-wide text-stone-400">or</span>
+              <span className="text-[11px] uppercase tracking-wide text-stone-400">or</span>
               <div className="h-px flex-1 bg-stone-200" />
             </div>
 
             <div className="grid gap-2">
-              <button
-                type="button"
-                onClick={onMagicLink}
-                disabled={busy}
-                className="w-full rounded-lg border border-stone-300 bg-white px-3 py-2 text-sm font-medium text-stone-800 transition hover:bg-stone-50 active:scale-[0.98] disabled:opacity-60"
-              >
-                Email me a magic link
+              <button type="button" onClick={onMagicLink} disabled={busy} className="btn btn-ghost w-full">
+                <Icon name="mail" size={15} /> Email me a magic link
               </button>
-              <button
-                type="button"
-                onClick={onGoogle}
-                className="w-full rounded-lg border border-stone-300 bg-white px-3 py-2 text-sm font-medium text-stone-800 transition hover:bg-stone-50 active:scale-[0.98]"
-              >
+              <button type="button" onClick={onGoogle} className="btn btn-ghost w-full">
+                <span className="grid h-4 w-4 place-items-center rounded-full bg-stone-900 text-[9px] font-bold text-white">G</span>
                 Continue with Google
               </button>
             </div>

@@ -2,7 +2,8 @@ const CHANNEL_STYLES: Record<string, string> = {
   delivered: 'bg-emerald-100 text-emerald-800',
   sent: 'bg-emerald-100 text-emerald-800',
   skipped: 'bg-stone-100 text-stone-600',
-  failed: 'bg-red-100 text-red-700',
+  failed: 'bg-rose-100 text-rose-700',
+  pending: 'bg-amber-100 text-amber-800',
 }
 
 const CHANNEL_LABELS: Record<string, string> = {
@@ -24,8 +25,9 @@ export function ChannelBadges({ dispatch }: { dispatch: Record<string, string> }
         <span
           key={channel}
           title={`${CHANNEL_LABELS[channel] ?? channel}: ${value}`}
-          className={`rounded-full px-2 py-0.5 text-[11px] font-medium ${CHANNEL_STYLES[value] ?? 'bg-stone-100 text-stone-600'}`}
+          className={`chip gap-1 px-2 py-0.5 text-[11px] ${CHANNEL_STYLES[value] ?? 'bg-stone-100 text-stone-600'}`}
         >
+          <span className="h-1.5 w-1.5 rounded-full bg-current opacity-70" />
           {CHANNEL_LABELS[channel] ?? channel} · {value}
         </span>
       ))}

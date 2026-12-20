@@ -2,6 +2,8 @@ import { useState } from 'react'
 import { Link } from 'react-router-dom'
 import { useMarkAllRead, useMarkRead, useNotifications } from '../hooks/useNotifications'
 import { notificationVisual, ppcAssetUrl } from '../lib/ppcVisual'
+import { TYPE_LABELS } from '../lib/notificationTypes'
+import { Icon } from './icons'
 
 export function NotificationBell() {
   const { data: notifications } = useNotifications()
@@ -15,69 +17,95 @@ export function NotificationBell() {
       <button
         type="button"
         onClick={() => setOpen((o) => !o)}
-        className="relative rounded-lg p-2 text-stone-600 transition hover:bg-stone-100"
+        className={`relative rounded-lg p-2 transition ${open ? 'bg-stone-100 text-stone-900' : 'text-stone-600 hover:bg-stone-100'}`}
         aria-label={`Notifications${unread ? ` (${unread} unread)` : ''}`}
+        aria-expanded={open}
+        aria-haspopup="dialog"
       >
-        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
-          <path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9" />
-          <path d="M10.3 21a1.94 1.94 0 0 0 3.4 0" />
-        </svg>
+        <Icon name="bell" size={18} />
         {unread > 0 && (
-          <span className="absolute -right-0.5 -top-0.5 grid h-4 min-w-4 place-items-center rounded-full bg-red-500 px-1 text-[10px] font-semibold text-white">
+          <span className="absolute right-0 top-0.5 grid h-4 min-w-4 place-items-center rounded-full bg-rose-500 px-1 text-[10px] font-semibold text-white ring-2 ring-paper">
             {unread > 9 ? '9+' : unread}
           </span>
         )}
       </button>
 
       {open && (
-        <div className="absolute right-0 top-full z-50 mt-2 w-96 overflow-hidden rounded-lg border border-stone-200 bg-white shadow-xl">
-          <div className="flex items-center justify-between border-b border-stone-200 px-4 py-2.5">
-            <span className="text-sm font-semibold text-stone-900">Notifications</span>
-            {unread > 0 && (
-              <button type="button" onClick={() => markAll.mutate()} className="text-xs text-brand-700 hover:underline">
-                Mark all read
-              </button>
-            )}
-          </div>
-          <ul className="max-h-96 divide-y divide-stone-100 overflow-y-auto">
-            {notifications?.length === 0 && (
-              <li className="px-4 py-8 text-center text-sm text-stone-500">Nothing yet.</li>
-            )}
-            {notifications?.map((n) => (
-              <li key={n.id} className={`px-4 py-3 ${n.read_at ? 'opacity-60' : ''}`}>
+        <>
+          <div className="fixed inset-0 z-10" onClick={() => setOpen(false)} />
+          <div
+            role="dialog"
+            aria-label="Notifications"
+            className="animate-pop absolute right-0 z-20 mt-1.5 w-[22rem] overflow-hidden rounded-xl border border-stone-200 bg-white shadow-xl sm:w-96"
+          >
+            <div className="flex items-center gap-2 border-b border-stone-100 px-4 py-2.5">
+              <span className="text-sm font-semibold text-stone-900">Notifications</span>
+              {unread > 0 && (
+                <span className="rounded-full bg-rose-100 px-1.5 py-0.5 text-[10px] font-semibold text-rose-700">{unread} new</span>
+              )}
+              {unread > 0 && (
                 <button
                   type="button"
-                  onClick={() => !n.read_at && markRead.mutate(n.id)}
-                  className="flex w-full items-start gap-3 text-left"
+                  onClick={() => markAll.mutate()}
+                  className="ml-auto text-xs font-medium text-brand-700 hover:underline"
                 >
-                  <img
-                    src={ppcAssetUrl(notificationVisual(n.type))}
-                    alt=""
-                    width={32}
-                    height={24}
-                    className="mt-0.5 h-6 w-8 shrink-0 object-contain"
-                  />
-                  <span className="min-w-0">
-                    <p className="text-sm font-medium text-stone-900">{n.title}</p>
-                    {n.body && <p className="mt-0.5 truncate text-sm text-stone-600">{n.body}</p>}
-                    <p className="mt-1 text-xs tabular-nums text-stone-400">
-                      {new Date(n.created_at).toLocaleString('en-IN', { timeZone: 'Asia/Kolkata' })}
-                    </p>
-                  </span>
+                  Mark all read
                 </button>
-              </li>
-            ))}
-          </ul>
-          <div className="border-t border-stone-200 px-4 py-2 text-center">
-            <Link
-              to="/notifications"
-              onClick={() => setOpen(false)}
-              className="text-xs font-medium text-brand-700 hover:underline"
-            >
-              View all notifications
-            </Link>
+              )}
+            </div>
+
+            <ul className="scroll-thin max-h-[22rem] divide-y divide-stone-100 overflow-y-auto">
+              {notifications?.length === 0 && (
+                <li className="px-4 py-10 text-center">
+                  <Icon name="bell" size={22} className="mx-auto mb-2 text-stone-300" />
+                  <p className="text-sm text-stone-500">Nothing yet.</p>
+                </li>
+              )}
+              {notifications?.map((n) => (
+                <li key={n.id}>
+                  <button
+                    type="button"
+                    onClick={() => !n.read_at && markRead.mutate(n.id)}
+                    className={`flex w-full items-start gap-3 px-4 py-3 text-left transition hover:bg-stone-50 ${
+                      n.read_at ? 'opacity-60' : ''
+                    }`}
+                  >
+                    <img
+                      src={ppcAssetUrl(notificationVisual(n.type))}
+                      alt=""
+                      width={32}
+                      height={24}
+                      className="mt-0.5 h-6 w-8 shrink-0 object-contain"
+                    />
+                    <span className="min-w-0 flex-1">
+                      <span className="flex items-center gap-1.5">
+                        <span className="truncate text-sm font-medium text-stone-900">{n.title}</span>
+                        {!n.read_at && <span className="h-1.5 w-1.5 shrink-0 rounded-full bg-brand-500" />}
+                      </span>
+                      {n.body && <span className="mt-0.5 line-clamp-2 block text-xs leading-relaxed text-stone-600">{n.body}</span>}
+                      <span className="mt-1 flex items-center gap-1.5 text-[11px] text-stone-400">
+                        <span className="rounded bg-stone-100 px-1.5 py-px font-medium text-stone-500">{TYPE_LABELS[n.type]}</span>
+                        <span className="tabular-nums">
+                          {new Date(n.created_at).toLocaleString('en-IN', { timeZone: 'Asia/Kolkata' })}
+                        </span>
+                      </span>
+                    </span>
+                  </button>
+                </li>
+              ))}
+            </ul>
+
+            <div className="border-t border-stone-100 bg-stone-50/60 px-4 py-2 text-center">
+              <Link
+                to="/notifications"
+                onClick={() => setOpen(false)}
+                className="inline-flex items-center gap-1 text-xs font-medium text-brand-700 hover:underline"
+              >
+                View all notifications <Icon name="arrowRight" size={11} />
+              </Link>
+            </div>
           </div>
-        </div>
+        </>
       )}
     </div>
   )

@@ -1,11 +1,13 @@
 import { Link } from 'react-router-dom'
 import type { TaskStatus, TaskWithDepartment } from '../lib/types'
+import { Badge, ProgressBar } from './ui'
+import { Icon } from './icons'
 
-const statusStyle: Record<TaskStatus, string> = {
-  pending: 'bg-stone-100 text-stone-700',
-  in_progress: 'bg-sky-100 text-sky-800',
-  completed: 'bg-emerald-100 text-emerald-800',
-  cancelled: 'bg-red-100 text-red-700',
+const statusTone: Record<TaskStatus, 'neutral' | 'sky' | 'emerald' | 'rose'> = {
+  pending: 'neutral',
+  in_progress: 'sky',
+  completed: 'emerald',
+  cancelled: 'rose',
 }
 
 const statusLabel: Record<TaskStatus, string> = {
@@ -15,76 +17,112 @@ const statusLabel: Record<TaskStatus, string> = {
   cancelled: 'Cancelled',
 }
 
-function ProgressBar({ done, quantity }: { done: number; quantity: number }) {
-  const pct = Math.min(100, Math.round((done / quantity) * 100))
-  return (
-    <div className="flex items-center gap-2">
-      <div className="h-1.5 w-28 overflow-hidden rounded-full bg-stone-200">
-        <div
-          className={`h-full rounded-full ${pct >= 100 ? 'bg-emerald-500' : 'bg-brand-500'}`}
-          style={{ width: `${pct}%` }}
-        />
-      </div>
-      <span className="tabular-nums text-xs text-stone-600">
-        {done}/{quantity}
-      </span>
-    </div>
-  )
-}
+const todayKey = () => new Date().toLocaleDateString('en-CA', { timeZone: 'Asia/Kolkata' })
 
 export function TaskTable({ tasks }: { tasks: TaskWithDepartment[] }) {
+  const today = todayKey()
+
   if (tasks.length === 0) {
     return (
-      <div className="rounded-lg border border-dashed border-stone-300 bg-white px-6 py-16 text-center">
-        <p className="text-sm font-medium text-stone-700">No tasks yet</p>
+      <div className="card flex flex-col items-center px-6 py-14 text-center">
+        <span className="mb-3 grid h-12 w-12 place-items-center rounded-2xl border border-stone-200 bg-stone-50 text-stone-400">
+          <Icon name="inbox" size={22} />
+        </span>
+        <p className="text-sm font-semibold text-stone-800">No tasks yet</p>
         <p className="mt-1 text-sm text-stone-500">Assign the first production task to get started.</p>
       </div>
     )
   }
 
   return (
-    <div className="overflow-hidden rounded-lg border border-stone-200 bg-white">
-      <table className="w-full text-left text-sm">
-        <thead className="border-b border-stone-200 bg-stone-50 text-xs uppercase tracking-wide text-stone-500">
-          <tr>
-            <th className="px-4 py-3 font-medium">Pri</th>
-            <th className="px-4 py-3 font-medium">Task</th>
-            <th className="px-4 py-3 font-medium">Department</th>
-            <th className="px-4 py-3 font-medium">Progress</th>
-            <th className="px-4 py-3 font-medium">Status</th>
-            <th className="px-4 py-3 font-medium">Planned end</th>
-          </tr>
-        </thead>
-        <tbody className="divide-y divide-stone-100">
-          {tasks.map((t) => (
-            <tr key={t.id} className="transition hover:bg-stone-50">
-              <td className="px-4 py-3">
-                <span
-                  className={`inline-grid h-6 w-6 place-items-center rounded-full text-xs font-semibold tabular-nums ${
-                    t.priority <= 2 ? 'bg-red-100 text-red-700' : t.priority === 3 ? 'bg-brand-100 text-brand-800' : 'bg-stone-100 text-stone-600'
-                  }`}
-                >
-                  {t.priority}
-                </span>
-              </td>
-              <td className="px-4 py-3">
-                <Link to={`/tasks/${t.id}`} className="font-medium text-stone-900 hover:underline">
-                  {t.title}
-                </Link>
-                {t.style_ref && <div className="text-xs text-stone-500">{t.style_ref}</div>}
-              </td>
-              <td className="px-4 py-3 text-stone-700">{t.departments?.name ?? '—'}</td>
-              <td className="px-4 py-3"><ProgressBar done={t.done} quantity={t.quantity} /></td>
-              <td className="px-4 py-3">
-                <span className={`inline-block rounded-full px-2.5 py-0.5 text-xs font-medium ${statusStyle[t.status]}`}>
-                  {statusLabel[t.status]}
-                </span>
-              </td>
-              <td className="px-4 py-3 tabular-nums text-stone-700">{t.planned_end ?? '—'}</td>
+    <div className="card overflow-hidden">
+      <div className="scroll-thin overflow-x-auto">
+        <table className="w-full min-w-[46rem] text-left text-sm">
+          <thead>
+            <tr className="border-b border-stone-100 bg-stone-50/70">
+              <th className="px-4 py-2.5 text-[11px] font-semibold uppercase tracking-wide text-stone-400">Pri</th>
+              <th className="px-4 py-2.5 text-[11px] font-semibold uppercase tracking-wide text-stone-400">Task</th>
+              <th className="px-4 py-2.5 text-[11px] font-semibold uppercase tracking-wide text-stone-400">Department</th>
+              <th className="px-4 py-2.5 text-[11px] font-semibold uppercase tracking-wide text-stone-400">Progress</th>
+              <th className="px-4 py-2.5 text-[11px] font-semibold uppercase tracking-wide text-stone-400">Status</th>
+              <th className="px-4 py-2.5 text-[11px] font-semibold uppercase tracking-wide text-stone-400">Planned end</th>
+              <th className="w-8 px-2 py-2.5" aria-label="Open" />
             </tr>
-          ))}
-        </tbody>
-      </table>
+          </thead>
+          <tbody className="divide-y divide-stone-100">
+            {tasks.map((t) => {
+              const late = !!t.planned_end && t.planned_end < today && t.status !== 'completed' && t.status !== 'cancelled'
+              const pct = t.quantity > 0 ? Math.round((t.done / t.quantity) * 100) : 0
+              return (
+                <tr key={t.id} className="group transition hover:bg-brand-50/40">
+                  <td className="px-4 py-3">
+                    <span
+                      className={`inline-grid h-7 w-7 place-items-center rounded-lg text-xs font-bold tabular-nums ${
+                        t.priority <= 2
+                          ? 'bg-rose-100 text-rose-700'
+                          : t.priority === 3
+                            ? 'bg-brand-100 text-brand-800'
+                            : 'bg-stone-100 text-stone-500'
+                      }`}
+                    >
+                      {t.priority}
+                    </span>
+                  </td>
+                  <td className="px-4 py-3">
+                    <Link to={`/tasks/${t.id}`} className="font-medium text-stone-900 group-hover:text-brand-800 group-hover:underline">
+                      {t.title}
+                    </Link>
+                    {t.style_ref && <div className="mt-0.5 font-mono text-[11px] text-stone-400">{t.style_ref}</div>}
+                  </td>
+                  <td className="px-4 py-3">
+                    {t.departments ? (
+                      <span className="inline-flex items-center gap-1.5 text-stone-700">
+                        <span className="grid h-6 w-6 place-items-center rounded-md bg-stone-100 text-[9px] font-bold uppercase text-stone-500">
+                          {t.departments.code.slice(0, 3)}
+                        </span>
+                        {t.departments.name}
+                      </span>
+                    ) : (
+                      <span className="text-stone-400">—</span>
+                    )}
+                  </td>
+                  <td className="px-4 py-3">
+                    <div className="w-36">
+                      <div className="mb-1 flex items-baseline justify-between text-[11px]">
+                        <span className="tabular-nums text-stone-500">
+                          {t.done.toLocaleString('en-IN')}/{t.quantity.toLocaleString('en-IN')}
+                        </span>
+                        <span className="font-medium tabular-nums text-stone-600">{pct}%</span>
+                      </div>
+                      <ProgressBar value={pct} tone={pct >= 100 ? 'emerald' : late ? 'rose' : 'brand'} size="sm" />
+                    </div>
+                  </td>
+                  <td className="px-4 py-3">
+                    <Badge tone={statusTone[t.status]} dot>
+                      {statusLabel[t.status]}
+                    </Badge>
+                  </td>
+                  <td className="px-4 py-3">
+                    <span className={`tabular-nums ${late ? 'font-medium text-rose-600' : 'text-stone-600'}`}>
+                      {t.planned_end ?? '—'}
+                    </span>
+                    {late && <div className="text-[10px] font-medium uppercase tracking-wide text-rose-500">overdue</div>}
+                  </td>
+                  <td className="px-2 py-3">
+                    <Link
+                      to={`/tasks/${t.id}`}
+                      aria-label={`Open ${t.title}`}
+                      className="grid h-7 w-7 place-items-center rounded-lg text-stone-300 transition group-hover:bg-stone-900 group-hover:text-white"
+                    >
+                      <Icon name="chevronRight" size={14} />
+                    </Link>
+                  </td>
+                </tr>
+              )
+            })}
+          </tbody>
+        </table>
+      </div>
     </div>
   )
 }
