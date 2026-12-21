@@ -123,6 +123,7 @@ export function StatTile({
   tone = 'neutral',
   to,
   delay = 0,
+  art,
 }: {
   label: string
   value: number | string
@@ -131,6 +132,8 @@ export function StatTile({
   tone?: 'neutral' | 'brand' | 'sky' | 'rose' | 'emerald' | 'violet'
   to?: string
   delay?: number
+  /** Animated SVG artwork shown instead of the icon box. */
+  art?: string
 }) {
   const tones = {
     neutral: { icon: 'bg-stone-100 text-stone-600', value: 'text-stone-900', bar: 'bg-stone-300' },
@@ -143,20 +146,24 @@ export function StatTile({
 
   const body = (
     <>
-      <div className="flex items-start justify-between gap-2">
-        <p className="text-xs font-medium uppercase tracking-wide text-stone-500">{label}</p>
-        {icon && (
-          <span className={`grid h-8 w-8 place-items-center rounded-lg ${tones.icon}`}>
-            <Icon name={icon} size={15} />
-          </span>
+      <div className="flex items-start justify-between gap-1.5">
+        <p className="min-w-0 text-[11px] font-medium uppercase leading-tight tracking-wide text-stone-500 sm:text-xs">{label}</p>
+        {art ? (
+          <img src={art} alt="" width={72} height={54} className="h-10 w-auto shrink-0 sm:h-12" />
+        ) : (
+          icon && (
+            <span className={`grid h-8 w-8 shrink-0 place-items-center rounded-lg ${tones.icon}`}>
+              <Icon name={icon} size={15} />
+            </span>
+          )
         )}
       </div>
-      <p className={`mt-2 text-3xl font-semibold tabular-nums tracking-tight ${tones.value}`}>{value}</p>
+      <p className={`mt-1.5 text-2xl font-semibold tabular-nums tracking-tight sm:mt-2 sm:text-3xl ${tones.value}`}>{value}</p>
       {hint && <p className="mt-1 text-xs text-stone-500">{hint}</p>}
     </>
   )
 
-  const className = `card card-lift animate-rise block p-4 ${delay ? `delay-${delay}` : ''}`
+  const className = `card card-lift animate-rise block p-3.5 sm:p-4 ${delay ? `delay-${delay}` : ''}`
 
   return to ? (
     <Link to={to} className={className}>

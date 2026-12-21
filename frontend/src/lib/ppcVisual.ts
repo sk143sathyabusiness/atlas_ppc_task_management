@@ -34,3 +34,24 @@ export type KpiState = 'open' | 'in-progress' | 'late' | 'completed'
 export function kpiVisual(state: KpiState, value: number): string {
   return value === 0 ? `${state}-zero` : state
 }
+
+// Departments are named by the factory, so artwork is picked by keyword and
+// anything unmatched keeps the 3-letter monogram tile.
+const DEPT_ART: [RegExp, string][] = [
+  [/cut/i, 'cutting'],
+  [/stitch|sew|tailor|alpha/i, 'sewing'],
+  [/check|quality|\bqc\b|inspect/i, 'checking'],
+  [/pack|finish|dispatch/i, 'packing'],
+  [/fabric|warehouse|\bwh\b|store/i, 'fabric'],
+  // Production stages without dedicated art share the sewing illustration.
+  [/quilt|fill|osf|hanger|print/i, 'sewing'],
+]
+
+/** Asset id for a department, or null so the caller keeps its monogram. */
+export function departmentVisual(name: string, code = ''): string | null {
+  const haystack = `${name} ${code}`
+  for (const [pattern, asset] of DEPT_ART) {
+    if (pattern.test(haystack)) return asset
+  }
+  return null
+}
