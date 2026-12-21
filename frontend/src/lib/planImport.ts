@@ -220,6 +220,39 @@ export function priorityFor(plannedEnd: string | null, today: Date): number {
   return 5
 }
 
+/**
+ * Priorities 1..5 spread across the dated lines of a whole plan by deadline rank.
+ *
+ * A factory plan runs for months, so counting days to the planned end puts
+ * most lines in one bucket (everything past due becomes P1, everything far
+ * out becomes P5). Ranking instead makes each priority a usable fifth of the
+ * queue: the earliest fifth is P1, the latest is P5. Lines sharing a planned
+ * end are one deadline and keep the same priority. Undated lines keep the
+ * neutral P4 that `priorityFor(null)` gives them.
+ */
+export const UNDATED_PRIORITY = 4
+
+export function spreadPriorities<T extends { key: string; plannedEnd: string | null }>(
+  lines: T[],
+): Map<string, number> {
+  const out = new Map<string, number>()
+  const dated = lines
+    .filter((l) => l.plannedEnd)
+    .sort((a, b) => a.plannedEnd!.localeCompare(b.plannedEnd!) || a.key.localeCompare(b.key))
+  const n = dated.length
+  let previousEnd: string | null = null
+  let bucket = 1
+  dated.forEach((line, i) => {
+    if (line.plannedEnd !== previousEnd) {
+      bucket = Math.min(5, 1 + Math.floor((5 * i) / n))
+      previousEnd = line.plannedEnd
+    }
+    out.set(line.key, bucket)
+  })
+  for (const line of lines) if (!out.has(line.key)) out.set(line.key, UNDATED_PRIORITY)
+  return out
+}
+
 /* ------------------------------------------------------------ parsing */
 
 export interface ParseOptions {
@@ -315,9 +348,14 @@ export function parseWorkbook(
   options: ParseOptions = {},
 ): ParsedPlan {
   const parsed = sheets.map((s) => parseSheet(s.name, s.rows, options))
+  const lines = parsed.flatMap((s) => s.lines)
+  // Priority is a property of the whole plan, not of one sheet: rank every
+  // line against the rest so each bucket holds a real slice of the queue.
+  const spread = spreadPriorities(lines)
+  for (const line of lines) line.priority = spread.get(line.key) ?? line.priority
   return {
     sheets: parsed,
-    lines: parsed.flatMap((s) => s.lines),
+    lines,
     skipped: parsed.reduce((sum, s) => sum + s.skipped, 0),
   }
 }
