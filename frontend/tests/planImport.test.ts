@@ -8,6 +8,7 @@ import {
   parseSheet,
   parseWorkbook,
   priorityFor,
+  spreadPriorities,
   taskTitleFor,
   toDateKey,
   toNumber,
@@ -86,6 +87,53 @@ describe('parseSheet', () => {
     expect(priorityFor('2026-12-20', today)).toBe(2)
     expect(priorityFor('2026-12-24', today)).toBe(3)
     expect(priorityFor(null, today)).toBe(4)
+  })
+})
+
+describe('spreadPriorities', () => {
+  const line = (key: string, plannedEnd: string | null) => ({ key, plannedEnd })
+
+  it('spreads deadlines evenly from 1 to 5 across the whole plan', () => {
+    const lines = Array.from({ length: 10 }, (_, i) => line(`l${i}`, `2027-01-${String(i + 1).padStart(2, '0')}`))
+    const spread = spreadPriorities(lines)
+    expect(lines.map((l) => spread.get(l.key))).toEqual([1, 1, 2, 2, 3, 3, 4, 4, 5, 5])
+  })
+
+  it('gives tied deadlines one priority and leaves undated lines at the neutral default', () => {
+    const lines = [
+      line('late', '2026-08-08'),
+      line('tie1', '2026-12-12'),
+      line('tie2', '2026-12-12'),
+      line('tie3', '2026-12-12'),
+      line('next', '2026-12-19'),
+      line('far', '2027-02-13'),
+      line('none', null),
+    ]
+    const spread = spreadPriorities(lines)
+    expect(spread.get('late')).toBe(1)
+    expect(spread.get('tie1')).toBe(spread.get('tie2'))
+    expect(spread.get('tie2')).toBe(spread.get('tie3'))
+    expect(spread.get('next')!).toBeGreaterThanOrEqual(spread.get('tie3')!)
+    expect(spread.get('far')).toBe(5)
+    // Undated lines do not take the P5 slot away from the latest dated line.
+    expect(spread.get('none')).toBe(4)
+  })
+
+  it('handles empty and single-line plans', () => {
+    expect(spreadPriorities([]).size).toBe(0)
+    expect(spreadPriorities([line('only', '2026-12-20')]).get('only')).toBe(1)
+    expect(spreadPriorities([line('only', null)]).get('only')).toBe(4)
+  })
+
+  it('parseWorkbook ranks every sheet against the rest of the plan', () => {
+    const plan = parseWorkbook([{ name: 'A5', rows: grid }], { today: new Date(2026, 11, 14) })
+    // Three lines on one sheet: the two earliest share P1, the latest ranks last.
+    const apron = plan.lines.find((l) => l.product === 'APRON')!
+    const napkin = plan.lines.find((l) => l.product === 'NAPKIN')!
+    const basket = plan.lines.find((l) => l.product === 'BASKET')!
+    expect(apron.priority).toBe(1)
+    expect(napkin.priority).toBe(1)
+    expect(basket.priority).toBeGreaterThan(1)
   })
 })
 

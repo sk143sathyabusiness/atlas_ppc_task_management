@@ -21,9 +21,18 @@ import { Badge, EmptyState, PageHeader, StatTile } from '../components/ui'
 interface SheetChoice {
   departmentId: string
   excluded: Set<string>
+  /** Priorities changed by hand, keyed by line key. */
+  priorities: Record<string, number>
 }
 
-const priorityTone = (p: number) => (p === 1 ? 'rose' : p === 2 ? 'amber' : p === 3 ? 'brand' : 'neutral') as 'rose' | 'amber' | 'brand' | 'neutral'
+/** Class for the priority select: colour follows the level, p = -1 marks a manual override. */
+function priorityField(p: number): string {
+  if (p === -1) return 'border-brand-400 bg-brand-50 text-brand-800'
+  if (p === 1) return 'border-rose-300 bg-rose-50 text-rose-700'
+  if (p === 2) return 'border-amber-300 bg-amber-50 text-amber-800'
+  if (p === 3) return 'border-brand-300 bg-brand-50 text-brand-800'
+  return 'text-stone-700'
+}
 
 function fmtDate(d: string | null): string {
   if (!d) return '—'
@@ -57,6 +66,7 @@ export function PlanImportPage() {
       next[s.name] = {
         departmentId,
         excluded: alreadyOpenKeys(s.lines, departmentId, existingTasks ?? []),
+        priorities: {},
       }
     }
     return next
@@ -109,19 +119,41 @@ export function PlanImportPage() {
       // keeping any lines the person unticked by hand.
       const excluded = new Set<string>(alreadyOpenKeys(lines, departmentId, existingTasks ?? []))
       if (cur) for (const key of cur.excluded) excluded.add(key)
-      return { ...prev, [sheet]: { departmentId, excluded } }
+      return { ...prev, [sheet]: { departmentId, excluded, priorities: cur?.priorities ?? {} } }
+    })
+  }
+
+  function setPriority(sheet: string, key: string, priority: number) {
+    setChoices((prev) => {
+      const cur = prev[sheet]
+      if (!cur) return prev
+      return { ...prev, [sheet]: { ...cur, priorities: { ...cur.priorities, [key]: priority } } }
+    })
+  }
+
+  function resetPriority(sheet: string, key: string) {
+    setChoices((prev) => {
+      const cur = prev[sheet]
+      if (!cur) return prev
+      const priorities = { ...cur.priorities }
+      delete priorities[key]
+      return { ...prev, [sheet]: { ...cur, priorities } }
     })
   }
 
   const sheetsWithLines: PlanSheet[] = (plan?.sheets ?? []).filter((s) => s.lines.length > 0)
   const unsupported = (plan?.sheets ?? []).filter((s) => s.unsupported)
 
-  const selectedLines: { line: PlanLine; departmentId: string }[] = useMemo(() => {
-    const out: { line: PlanLine; departmentId: string }[] = []
+  const selectedLines: { line: PlanLine; departmentId: string; priority: number }[] = useMemo(() => {
+    const out: { line: PlanLine; departmentId: string; priority: number }[] = []
     for (const s of sheetsWithLines) {
       const choice = choices[s.name]
       if (!choice?.departmentId) continue
-      for (const l of s.lines) if (!choice.excluded.has(l.key)) out.push({ line: l, departmentId: choice.departmentId })
+      for (const l of s.lines) {
+        if (!choice.excluded.has(l.key)) {
+          out.push({ line: l, departmentId: choice.departmentId, priority: choice.priorities[l.key] ?? l.priority })
+        }
+      }
     }
     return out
   }, [sheetsWithLines, choices])
@@ -134,14 +166,14 @@ export function PlanImportPage() {
     setBusy(true)
     setError('')
     setResult(null)
-    const payload = selectedLines.map(({ line, departmentId }) => {
+    const payload = selectedLines.map(({ line, departmentId, priority }) => {
       const window = clampPlan(line, new Date(), calendar ?? [])
       return {
         title: taskTitleFor(line),
         style_ref: line.styleRef,
         quantity: Math.max(1, Math.round(line.quantity)),
         department_id: departmentId,
-        priority: line.priority,
+        priority,
         planned_start: window.planned_start,
         planned_end: window.planned_end,
       }
@@ -160,6 +192,15 @@ export function PlanImportPage() {
               }
             : prev,
         )
+        setChoices((prev) => {
+          const next: Record<string, SheetChoice> = {}
+          for (const [name, c] of Object.entries(prev)) {
+            const priorities: Record<string, number> = {}
+            for (const [k, v] of Object.entries(c.priorities)) if (!doneKeys.has(k)) priorities[k] = v
+            next[name] = { ...c, priorities }
+          }
+          return next
+        })
       }
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Could not create the tasks.')
@@ -348,6 +389,8 @@ export function PlanImportPage() {
                         <tbody className="divide-y divide-stone-100">
                           {sheet.lines.map((l) => {
                             const on = !choice.excluded.has(l.key)
+                            const overridden = l.key in choice.priorities
+                            const priority = choice.priorities[l.key] ?? l.priority
                             return (
                               <tr key={l.key} className={`transition ${on ? 'hover:bg-stone-50/70' : 'opacity-40'}`}>
                                 <td className="px-3 py-2">
@@ -381,7 +424,31 @@ export function PlanImportPage() {
                                   {l.plannedEnd && l.plannedEnd !== l.plannedStart && ` → ${fmtDate(l.plannedEnd)}`}
                                 </td>
                                 <td className="px-3 py-2">
-                                  <Badge tone={priorityTone(l.priority)}>P{l.priority}</Badge>
+                                  <span className="flex items-center gap-1.5">
+                                    <select
+                                      value={priority}
+                                      onChange={(e) => setPriority(sheet.name, l.key, Number(e.target.value))}
+                                      aria-label={`Priority for ${l.title}`}
+                                      title="Priority: 1 is the most urgent. Defaults to the deadline rank; change it here if this line matters more or less."
+                                      className={`field w-auto rounded-md px-1.5 py-1 text-xs font-semibold tabular-nums ${priorityField(overridden ? -1 : priority)}`}
+                                    >
+                                      {[1, 2, 3, 4, 5].map((p) => (
+                                        <option key={p} value={p}>
+                                          P{p}
+                                        </option>
+                                      ))}
+                                    </select>
+                                    {overridden && (
+                                      <button
+                                        type="button"
+                                        onClick={() => resetPriority(sheet.name, l.key)}
+                                        className="text-[10px] font-medium text-brand-700 hover:underline"
+                                        aria-label={`Reset priority for ${l.title} to P${l.priority}`}
+                                      >
+                                        reset
+                                      </button>
+                                    )}
+                                  </span>
                                 </td>
                               </tr>
                             )
