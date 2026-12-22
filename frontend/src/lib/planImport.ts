@@ -414,6 +414,43 @@ export function guessDepartment(sheet: string, departments: DeptLite[]): string 
   return best && best.score > 0 ? best.id : null
 }
 
+/* ------------------------------------------------------------- weeks */
+
+/** Monday of the week for a YYYY-MM-DD date, as YYYY-MM-DD. Null for a missing date. */
+export function weekStartOf(date: string | null): string | null {
+  if (!date) return null
+  const d = new Date(`${date}T00:00:00`)
+  if (Number.isNaN(d.getTime())) return null
+  const offset = (d.getDay() + 6) % 7 // Monday = 0
+  d.setDate(d.getDate() - offset)
+  return dateKey(d)
+}
+
+/** "14 Dec – 20 Dec" for a Monday week start key. */
+export function weekLabel(startKey: string): string {
+  const start = new Date(`${startKey}T00:00:00`)
+  const end = new Date(start)
+  end.setDate(end.getDate() + 6)
+  const opts: Intl.DateTimeFormatOptions = { day: '2-digit', month: 'short' }
+  return `${start.toLocaleDateString('en-IN', opts)} – ${end.toLocaleDateString('en-IN', opts)}`
+}
+
+/** Group lines by the week of their planned end (start if there is no end). Undated lines go last. */
+export function groupLinesByWeek<T extends { plannedStart: string | null; plannedEnd: string | null }>(
+  lines: T[],
+): { key: string | null; lines: T[] }[] {
+  const map = new Map<string, T[]>()
+  for (const l of lines) {
+    const k = weekStartOf(l.plannedEnd ?? l.plannedStart) ?? 'none'
+    const arr = map.get(k)
+    if (arr) arr.push(l)
+    else map.set(k, [l])
+  }
+  return [...map.entries()]
+    .sort(([a], [b]) => (a === 'none' ? 1 : b === 'none' ? -1 : a.localeCompare(b)))
+    .map(([k, ls]) => ({ key: k === 'none' ? null : k, lines: ls }))
+}
+
 /* ------------------------------------------------------------ planning */
 
 /** The task title used for a plan line, kept inside the task title limit. */

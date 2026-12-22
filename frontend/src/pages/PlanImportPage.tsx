@@ -1,4 +1,4 @@
-import { useMemo, useRef, useState } from 'react'
+import { Fragment, useMemo, useRef, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { useDepartments } from '../hooks/useDepartments'
 import { useCalendar } from '../hooks/useCalendar'
@@ -8,9 +8,12 @@ import { readPlanFile, isPlanFile, PLAN_FILE_EXTENSIONS } from '../lib/planFile'
 import {
   alreadyOpenKeys,
   clampPlan,
+  groupLinesByWeek,
   guessDepartment,
   parseWorkbook,
   taskTitleFor,
+  weekLabel,
+  weekStartOf,
   type ParsedPlan,
   type PlanLine,
   type PlanSheet,
@@ -39,6 +42,31 @@ function fmtDate(d: string | null): string {
   return new Date(`${d}T00:00:00`).toLocaleDateString('en-IN', { day: '2-digit', month: 'short' })
 }
 
+/** Search text of a line: title, block, buyer, order, sheet and its week. */
+function matchesQuery(l: PlanLine, q: string, sheet: string): boolean {
+  if (!q) return true
+  const date = l.plannedEnd ?? l.plannedStart
+  const weekStart = weekStartOf(date)
+  const hay = [
+    l.title,
+    l.block,
+    l.buyer,
+    l.order,
+    l.product,
+    l.design,
+    l.styleRef ?? '',
+    sheet,
+    weekStart ? weekLabel(weekStart) : 'unscheduled',
+  ]
+    .join(' ')
+    .toLowerCase()
+  return q
+    .toLowerCase()
+    .split(/\s+/)
+    .filter(Boolean)
+    .every((t) => hay.includes(t))
+}
+
 export function PlanImportPage() {
   const { has } = useMyPermissions()
   const { data: departments } = useDepartments()
@@ -52,6 +80,7 @@ export function PlanImportPage() {
   const [error, setError] = useState('')
   const [choices, setChoices] = useState<Record<string, SheetChoice>>({})
   const [result, setResult] = useState<{ created: number; failed: string[] } | null>(null)
+  const [query, setQuery] = useState('')
   const [dragging, setDragging] = useState(false)
   const inputRef = useRef<HTMLInputElement>(null)
 
@@ -76,6 +105,7 @@ export function PlanImportPage() {
     setError('')
     setResult(null)
     setPlan(null)
+    setQuery('')
     if (!isPlanFile(file)) {
       setError(`Unsupported file. Use one of: ${PLAN_FILE_EXTENSIONS.join(', ')}.`)
       return
@@ -98,6 +128,77 @@ export function PlanImportPage() {
     const file = e.target.files?.[0]
     if (file) void handleFile(file)
     e.target.value = ''
+  }
+
+  /** Tick or untick a set of lines in one sheet. */
+  function setIncluded(sheet: string, keys: string[], include: boolean) {
+    setChoices((prev) => {
+      const cur = prev[sheet]
+      if (!cur) return prev
+      const excluded = new Set(cur.excluded)
+      for (const key of keys) {
+        if (include) excluded.delete(key)
+        else excluded.add(key)
+      }
+      return { ...prev, [sheet]: { ...cur, excluded } }
+    })
+  }
+
+  /** Set (or reset, with null) the priority of a set of lines in one sheet. */
+  function setPriorities(sheet: string, keys: string[], priority: number | null) {
+    setChoices((prev) => {
+      const cur = prev[sheet]
+      if (!cur) return prev
+      const priorities = { ...cur.priorities }
+      for (const key of keys) {
+        if (priority === null) delete priorities[key]
+        else priorities[key] = priority
+      }
+      return { ...prev, [sheet]: { ...cur, priorities } }
+    })
+  }
+
+  const q = query.trim()
+
+  /** Lines of a sheet that match the current search. */
+  function visibleLines(sheet: PlanSheet): PlanLine[] {
+    return sheet.lines.filter((l) => matchesQuery(l, q, sheet.name))
+  }
+
+  /** Tick or untick every shown line across all sheets. */
+  function setAllIncluded(include: boolean) {
+    setChoices((prev) => {
+      const next: Record<string, SheetChoice> = { ...prev }
+      for (const s of sheetsWithLines) {
+        const cur = prev[s.name]
+        if (!cur) continue
+        const excluded = new Set(cur.excluded)
+        for (const l of visibleLines(s)) {
+          if (include) excluded.delete(l.key)
+          else excluded.add(l.key)
+        }
+        next[s.name] = { ...cur, excluded }
+      }
+      return next
+    })
+  }
+
+  /** Set (or reset, with null) the priority of every shown line across all sheets. */
+  function setAllPriorities(priority: number | null) {
+    setChoices((prev) => {
+      const next: Record<string, SheetChoice> = { ...prev }
+      for (const s of sheetsWithLines) {
+        const cur = prev[s.name]
+        if (!cur) continue
+        const priorities = { ...cur.priorities }
+        for (const l of visibleLines(s)) {
+          if (priority === null) delete priorities[l.key]
+          else priorities[l.key] = priority
+        }
+        next[s.name] = { ...cur, priorities }
+      }
+      return next
+    })
   }
 
   function toggleLine(sheet: string, key: string) {
@@ -325,9 +426,51 @@ export function PlanImportPage() {
 
           {/* 2. Review per sheet */}
           <section>
-            <div className="mb-3 flex items-center gap-2">
+            <div className="mb-3 flex flex-wrap items-center gap-2">
               <span className="grid h-5 w-5 place-items-center rounded-full bg-stone-900 text-[10px] font-bold text-white">2</span>
               <h2 className="text-sm font-semibold text-stone-900">Review and choose a department for each sheet</h2>
+            </div>
+            <div className="card mb-3 flex flex-wrap items-center gap-2 px-3 py-2.5">
+              <div className="relative min-w-[12rem] flex-1">
+                <input
+                  type="search"
+                  value={query}
+                  onChange={(e) => setQuery(e.target.value)}
+                  placeholder="Search task, buyer, order, block, week…"
+                  aria-label="Search plan lines"
+                  className="field w-full py-1.5 pl-8 text-xs"
+                />
+                <span className="pointer-events-none absolute left-2.5 top-1/2 -translate-y-1/2 text-stone-400">
+                  <Icon name="search" size={13} />
+                </span>
+              </div>
+              <button type="button" onClick={() => setAllIncluded(true)} className="btn btn-ghost btn-sm">
+                Select all{query ? ' shown' : ''}
+              </button>
+              <button type="button" onClick={() => setAllIncluded(false)} className="btn btn-ghost btn-sm">
+                Deselect all{query ? ' shown' : ''}
+              </button>
+              <label htmlFor="bulk-priority" className="ml-1 text-[11px] font-medium text-stone-500">
+                Priority for all{query ? ' shown' : ''}
+              </label>
+              <select
+                id="bulk-priority"
+                value=""
+                onChange={(e) => {
+                  const v = e.target.value
+                  setAllPriorities(v === 'default' ? null : Number(v))
+                  e.target.value = ''
+                }}
+                className="field w-auto py-1.5 text-xs"
+              >
+                <option value="">Set…</option>
+                {[1, 2, 3, 4, 5].map((p) => (
+                  <option key={p} value={p}>
+                    P{p}
+                  </option>
+                ))}
+                <option value="default">Reset to default</option>
+              </select>
             </div>
             <div className="space-y-3">
               {sheetsWithLines.map((sheet, idx) => {
@@ -338,6 +481,8 @@ export function PlanImportPage() {
                 const alreadyOpen = choice.departmentId
                   ? alreadyOpenKeys(sheet.lines, choice.departmentId, existingTasks ?? []).size
                   : 0
+                const shown = visibleLines(sheet)
+                const weeks = groupLinesByWeek(shown)
                 return (
                   <article key={sheet.name} className={`card animate-rise overflow-hidden ${idx < 4 ? `delay-${idx + 1}` : ''}`}>
                     <div className="flex flex-wrap items-center gap-3 border-b border-stone-100 bg-stone-50/60 px-4 py-2.5">
@@ -348,6 +493,7 @@ export function PlanImportPage() {
                         <h3 className="truncate text-sm font-semibold text-stone-900">{sheet.name.trim()}</h3>
                         <p className="text-[11px] text-stone-500">
                           {active.length} of {sheet.lines.length} lines · {sheetUnits.toLocaleString('en-IN')} units
+                          {query && ` · ${shown.length} shown for “${query.trim()}”`}
                           {sheet.skipped > 0 && ` · ${sheet.skipped} rows skipped`}
                           {alreadyOpen > 0 && ` · ${alreadyOpen} already open, unticked`}
                         </p>
@@ -387,7 +533,60 @@ export function PlanImportPage() {
                           </tr>
                         </thead>
                         <tbody className="divide-y divide-stone-100">
-                          {sheet.lines.map((l) => {
+                          {weeks.length === 0 && (
+                            <tr>
+                              <td colSpan={7} className="px-3 py-8 text-center text-xs text-stone-500">
+                                No lines match “{query.trim()}”.
+                              </td>
+                            </tr>
+                          )}
+                          {weeks.map((week) => {
+                            const weekKeys = week.lines.map((l) => l.key)
+                            const weekOn = week.lines.every((l) => !choice.excluded.has(l.key))
+                            const weekUnits = week.lines.reduce((s, l) => s + l.quantity, 0)
+                            const weekName = week.key ? `week ${weekLabel(week.key)}` : 'unscheduled lines'
+                            return (
+                              <Fragment key={week.key ?? 'unscheduled'}>
+                                <tr className="bg-stone-50/80">
+                                  <td className="px-3 py-2">
+                                    <input
+                                      type="checkbox"
+                                      checked={weekOn}
+                                      onChange={() => setIncluded(sheet.name, weekKeys, !weekOn)}
+                                      aria-label={`Include every line in ${weekName}`}
+                                      className="h-4 w-4 rounded border-stone-300 accent-stone-900"
+                                    />
+                                  </td>
+                                  <td colSpan={6} className="px-3 py-2">
+                                    <div className="flex flex-wrap items-center gap-2">
+                                      <span className="text-xs font-semibold text-stone-800">
+                                        {week.key ? `Week ${weekLabel(week.key)}` : 'Unscheduled'}
+                                      </span>
+                                      <span className="text-[11px] text-stone-500">
+                                        {week.lines.length} line{week.lines.length === 1 ? '' : 's'} · {weekUnits.toLocaleString('en-IN')} units
+                                      </span>
+                                      <select
+                                        value=""
+                                        onChange={(e) => {
+                                          const v = e.target.value
+                                          setPriorities(sheet.name, weekKeys, v === 'default' ? null : Number(v))
+                                          e.target.value = ''
+                                        }}
+                                        aria-label={`Set priority for ${weekName}`}
+                                        className="field ml-auto w-auto rounded-md px-1.5 py-1 text-xs"
+                                      >
+                                        <option value="">Priority for week…</option>
+                                        {[1, 2, 3, 4, 5].map((p) => (
+                                          <option key={p} value={p}>
+                                            P{p}
+                                          </option>
+                                        ))}
+                                        <option value="default">Reset to default</option>
+                                      </select>
+                                    </div>
+                                  </td>
+                                </tr>
+                                {week.lines.map((l) => {
                             const on = !choice.excluded.has(l.key)
                             const overridden = l.key in choice.priorities
                             const priority = choice.priorities[l.key] ?? l.priority
@@ -451,6 +650,9 @@ export function PlanImportPage() {
                                   </span>
                                 </td>
                               </tr>
+                            )
+                                })}
+                              </Fragment>
                             )
                           })}
                         </tbody>

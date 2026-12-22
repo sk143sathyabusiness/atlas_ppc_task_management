@@ -4,6 +4,7 @@ import {
   clampPlan,
   dedupeKey,
   detectBlocks,
+  groupLinesByWeek,
   guessDepartment,
   parseSheet,
   parseWorkbook,
@@ -12,6 +13,8 @@ import {
   taskTitleFor,
   toDateKey,
   toNumber,
+  weekLabel,
+  weekStartOf,
   type CellValue,
 } from '../src/lib/planImport'
 
@@ -143,6 +146,30 @@ describe('parseWorkbook', () => {
     expect(plan.sheets).toHaveLength(1)
     expect(plan.lines).toHaveLength(3)
     expect(plan.lines.every((l) => l.sheet === 'A5')).toBe(true)
+  })
+})
+
+describe('week grouping', () => {
+  it('finds the Monday of a date', () => {
+    expect(weekStartOf('2026-12-14')).toBe('2026-12-14') // Monday
+    expect(weekStartOf('2026-12-20')).toBe('2026-12-14') // Sunday
+    expect(weekStartOf('2026-12-15')).toBe('2026-12-14')
+    expect(weekStartOf(null)).toBeNull()
+  })
+
+  it('labels a week from Monday to Sunday', () => {
+    expect(weekLabel('2026-12-14')).toContain('Dec')
+    expect(weekLabel('2026-12-14')).toContain('–')
+  })
+
+  it('groups lines by week and puts undated lines last', () => {
+    const groups = groupLinesByWeek([
+      { plannedStart: '2026-12-22', plannedEnd: '2026-12-22' },
+      { plannedStart: null, plannedEnd: null },
+      { plannedStart: '2026-12-14', plannedEnd: '2026-12-15' },
+    ])
+    expect(groups.map((g) => g.key)).toEqual(['2026-12-14', '2026-12-21', null])
+    expect(groups[0].lines).toHaveLength(1)
   })
 })
 
