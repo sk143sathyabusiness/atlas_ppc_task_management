@@ -80,7 +80,7 @@ export function TaskDetailPage() {
                 <div className="flex flex-wrap items-center gap-2">
                   <h1 className="text-xl font-semibold leading-tight tracking-tight text-stone-900">{task.title}</h1>
                   <Badge tone={statusTone[task.status]} dot>
-                    {task.status.replace('_', ' ')}
+                    {task.revoked_at ? 'Revoked' : task.status.replace('_', ' ')}
                   </Badge>
                   {overdue && <Badge tone="rose">overdue</Badge>}
                 </div>
@@ -108,6 +108,17 @@ export function TaskDetailPage() {
               <ProgressBar value={pct} tone={pct >= 100 ? 'emerald' : overdue ? 'rose' : 'brand'} />
               <p className="mt-1 text-xs text-stone-400">{remaining.toLocaleString('en-IN')} units remaining</p>
             </div>
+
+            {task.revoked_at && (
+              <p className="mx-5 mb-3 flex items-start gap-2 rounded-lg bg-rose-50 px-3 py-2 text-xs leading-relaxed text-rose-700">
+                <Icon name="revoke" size={13} className="mt-0.5 shrink-0" />
+                <span>
+                  This assignment was revoked on{' '}
+                  {new Date(task.revoked_at).toLocaleString('en-IN', { timeZone: 'Asia/Kolkata', day: '2-digit', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit' })}.
+                  {task.revoke_reason ? ` Reason: ${task.revoke_reason}.` : ''}
+                </span>
+              </p>
+            )}
 
             <dl className="mt-4 grid grid-cols-2 gap-4 border-t border-stone-100 px-5 py-4 sm:grid-cols-4">
               <KeyValue label="Planned start">{task.planned_start ?? '—'}</KeyValue>

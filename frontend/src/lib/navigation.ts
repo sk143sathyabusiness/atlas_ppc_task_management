@@ -48,6 +48,13 @@ export const WORKSPACE_NAV: NavItem[] = [
     anyOf: ['tasks.create'],
   },
   {
+    to: '/revoke',
+    label: 'Revoke tasks',
+    icon: 'revoke',
+    hint: 'Take assigned tasks back, one or in bulk',
+    anyOf: ['tasks.revoke'],
+  },
+  {
     to: '/notifications',
     label: 'Alerts',
     icon: 'bell',

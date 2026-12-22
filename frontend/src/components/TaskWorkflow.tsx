@@ -2,7 +2,7 @@ import type { TaskWithDepartment } from '../lib/types'
 import { ppcAssetUrl } from '../lib/ppcVisual'
 import { Icon } from './icons'
 
-export type WorkflowScope = 'unstarted' | 'active' | 'done'
+export type WorkflowScope = 'unstarted' | 'active' | 'done' | 'revoked'
 
 interface Step {
   scope: WorkflowScope
@@ -10,7 +10,7 @@ interface Step {
   hint: string
   art: string
   count: number
-  tone: 'brand' | 'sky' | 'emerald'
+  tone: 'brand' | 'sky' | 'emerald' | 'rose'
 }
 
 interface Props {
@@ -25,6 +25,7 @@ const TONE = {
   brand: { bar: 'bg-brand-500', ring: 'ring-brand-300', text: 'text-brand-700', icon: 'bg-brand-100 text-brand-800' },
   sky: { bar: 'bg-sky-500', ring: 'ring-sky-300', text: 'text-sky-700', icon: 'bg-sky-100 text-sky-700' },
   emerald: { bar: 'bg-emerald-500', ring: 'ring-emerald-300', text: 'text-emerald-700', icon: 'bg-emerald-100 text-emerald-700' },
+  rose: { bar: 'bg-rose-500', ring: 'ring-rose-300', text: 'text-rose-700', icon: 'bg-rose-100 text-rose-700' },
 }
 
 /** Assigned → In production → Completed. Clicking a stage filters the task list. */
@@ -55,6 +56,14 @@ export function TaskWorkflow({ tasks, active, onPick, isLoading = false }: Props
       count: tasks.filter((t) => t.status === 'completed').length,
       tone: 'emerald',
     },
+    {
+      scope: 'revoked',
+      label: 'Revoked',
+      hint: 'Assignments taken back',
+      art: ppcAssetUrl('all-clear'),
+      count: tasks.filter((t) => t.revoked_at).length,
+      tone: 'rose',
+    },
   ]
   const total = tasks.length
 
@@ -64,7 +73,7 @@ export function TaskWorkflow({ tasks, active, onPick, isLoading = false }: Props
 
   return (
     <section aria-label="Task workflow">
-      <div className="grid gap-2 sm:grid-cols-[1fr_auto_1fr_auto_1fr] sm:items-stretch">
+      <div className="grid gap-2 sm:grid-cols-[1fr_auto_1fr_auto_1fr_auto_1fr] sm:items-stretch">
         {steps.map((step, i) => {
           const tone = TONE[step.tone]
           const selected = active === step.scope

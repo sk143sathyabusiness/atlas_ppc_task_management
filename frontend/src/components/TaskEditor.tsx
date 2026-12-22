@@ -1,7 +1,7 @@
 import { useState, type FormEvent } from 'react'
 import { useDepartments } from '../hooks/useDepartments'
 import { useMyPermissions } from '../hooks/usePermissions'
-import { useDeleteTask, useUpdateTask } from '../hooks/useTasks'
+import { useDeleteTask, useRevokeTasks, useUpdateTask } from '../hooks/useTasks'
 import type { TaskWithDepartment } from '../lib/types'
 import { Icon } from './icons'
 
@@ -10,8 +10,19 @@ export function TaskEditor({ task, onDeleted }: { task: TaskWithDepartment; onDe
   const { has } = useMyPermissions()
   const update = useUpdateTask()
   const remove = useDeleteTask()
+  const revoke = useRevokeTasks()
   const [editing, setEditing] = useState(false)
   const [error, setError] = useState('')
+
+  function onRevoke() {
+    if (!window.confirm('Revoke this task assignment? The task becomes cancelled and moves to the Archive.')) return
+    const reason = window.prompt('Reason (optional):', '') ?? undefined
+    setError('')
+    revoke.mutate(
+      { taskIds: [task.id], reason },
+      { onError: (e) => setError(e instanceof Error ? e.message : 'Could not revoke the task') },
+    )
+  }
 
   async function onSubmit(e: FormEvent<HTMLFormElement>) {
     e.preventDefault()
@@ -38,9 +49,24 @@ export function TaskEditor({ task, onDeleted }: { task: TaskWithDepartment; onDe
     const canEdit = has('tasks.edit')
     const canStatus = has('tasks.status')
     const canDelete = has('tasks.delete')
-    if (!canEdit && !canStatus && !canDelete) return null
+    const canRevoke = has('tasks.revoke') && (task.status === 'pending' || task.status === 'in_progress')
+    if (!canEdit && !canStatus && !canDelete && !canRevoke) return null
     return (
       <div className="space-y-2">
+        {canRevoke && (
+          <button
+            type="button"
+            onClick={onRevoke}
+            disabled={revoke.isPending}
+            className="flex w-full items-center gap-2.5 rounded-xl px-3 py-2 text-left text-sm font-medium text-rose-700 transition hover:bg-rose-50"
+          >
+            <span className="grid h-7 w-7 shrink-0 place-items-center rounded-lg bg-rose-100 text-rose-700">
+              <Icon name="revoke" size={14} />
+            </span>
+            <span className="min-w-0 flex-1">{revoke.isPending ? 'Revoking…' : 'Revoke assignment'}</span>
+            <Icon name="chevronRight" size={14} className="text-stone-300" />
+          </button>
+        )}
         {canEdit && (
           <button
             type="button"
@@ -81,6 +107,11 @@ export function TaskEditor({ task, onDeleted }: { task: TaskWithDepartment; onDe
             </span>
             <span className="min-w-0 flex-1">Delete</span>
           </button>
+        )}
+        {error && (
+          <p className="flex items-start gap-1.5 rounded-lg bg-rose-50 px-3 py-2 text-xs text-rose-700">
+            <Icon name="alert" size={13} className="mt-0.5 shrink-0" /> {error}
+          </p>
         )}
       </div>
     )

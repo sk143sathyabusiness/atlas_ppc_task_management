@@ -9,6 +9,7 @@ export type NotificationType =
   | 'mention'
   | 'progress_update'
   | 'security'
+  | 'revoked'
 
 export interface Profile {
   id: string
@@ -43,6 +44,9 @@ export interface Task {
   created_by: string
   last_reminder_at: string | null
   completed_at: string | null
+  revoked_at: string | null
+  revoked_by: string | null
+  revoke_reason: string | null
   created_at: string
   updated_at: string
 }

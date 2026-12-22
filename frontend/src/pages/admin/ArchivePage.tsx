@@ -46,6 +46,11 @@ export function ArchivePage() {
                     <td className="px-4 py-3">
                       <Link to={`/tasks/${t.id}`} className="font-medium text-stone-900 hover:underline">{t.title}</Link>
                       {t.style_ref && <div className="font-mono text-[11px] text-stone-400">{t.style_ref}</div>}
+                      {t.revoked_at && (
+                        <div className="text-[11px] text-rose-600">
+                          Revoked{t.revoke_reason ? ` · ${t.revoke_reason}` : ''}
+                        </div>
+                      )}
                     </td>
                     <td className="px-4 py-3 text-stone-700">{t.departments?.name ?? '—'}</td>
                     <td className="px-4 py-3">
