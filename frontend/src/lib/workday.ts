@@ -13,9 +13,10 @@ export function dateKey(d: Date): string {
 export function isWorkday(date: Date, cal: CalendarRow[]): boolean {
   const key = dateKey(date)
   const row = cal.find((r) => r.date === key)
-  if (row) return row.is_workday
   const dow = date.getDay()
-  return dow !== 0 && dow !== 6
+  if (dow === 0) return false // Sunday is always off
+  if (row) return row.is_workday
+  return true // every other day is a working day by default
 }
 
 export function addWorkdays(from: Date, n: number, cal: CalendarRow[]): Date {

@@ -23,9 +23,10 @@ export function todayInTz(tz = 'Asia/Kolkata'): Date {
 
 export function isWorkday(date: Date, cal: CalendarRow[]): boolean {
   const row = cal.find((r) => r.date === dateKey(date))
-  if (row) return row.is_workday
   const dow = date.getDay()
-  return dow !== 0 && dow !== 6
+  if (dow === 0) return false // Sunday is always off
+  if (row) return row.is_workday
+  return true // every other day is a working day by default
 }
 
 export function addWorkdays(from: Date, n: number, cal: CalendarRow[]): Date {
