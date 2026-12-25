@@ -132,7 +132,7 @@ export function TaskDetailPage() {
             </dl>
           </section>
 
-          <ProgressEditor task={task} />
+          {task.production_line_id ? <Link className="btn btn-primary" to={`/production?line=${task.production_line_id}`}>Open trip and report progress</Link> : <ProgressEditor task={task} />}
 
           {history && history.length > 0 && (
             <section className="card animate-rise overflow-hidden">
@@ -184,7 +184,7 @@ export function TaskDetailPage() {
               <Icon name="settings" size={14} className="text-stone-400" /> Actions
             </h2>
             <div className="space-y-2">
-              <TaskEditor task={task} onDeleted={() => navigate('/')} />
+              {!task.production_line_id && <TaskEditor task={task} onDeleted={() => navigate('/')} />}
               <MentionPicker taskId={task.id} />
             </div>
           </div>

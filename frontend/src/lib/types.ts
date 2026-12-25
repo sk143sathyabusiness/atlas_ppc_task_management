@@ -31,6 +31,7 @@ export interface Department {
 }
 
 export interface Task {
+  production_line_id?: string | null
   id: string
   title: string
   style_ref: string | null

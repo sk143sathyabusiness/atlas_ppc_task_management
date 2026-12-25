@@ -40,4 +40,6 @@ playwright-report/
 
 # Wrangler local state
 frontend/.wrangler/
+graphify-out/
+.superpowers/sdd/
 

@@ -35,6 +35,12 @@ export const WORKSPACE_NAV: NavItem[] = [
     end: true,
   },
   {
+    to: '/production',
+    label: 'Production',
+    icon: 'building',
+    hint: 'PO balances, trip handovers and ex-factory alerts',
+  },
+  {
     to: '/insights',
     label: 'Insights',
     icon: 'insights',
