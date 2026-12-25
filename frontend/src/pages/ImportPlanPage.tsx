@@ -320,11 +320,15 @@ const [calculated, setCalculated] = useState<{title:string; buyer:string; po:str
                     {['PO / design','Buyer','Qty','Dept','Start','End','P'].map((h, i) => <th key={i} className="px-3 py-3 first:text-left">{h}</th>)}
                   </tr>
                 </thead>
-                <tbody className="divide-y divide-stone-100">
+                <tbody className="divide-y divide-stone-100 bg-stone-50">
                   {calculated.map(c => {
                     const dept = departments?.find(d => d.id === c.department_id)
+                    const priorityClass = c.priority === 1 ? 'bg-rose-100 text-rose-700' :
+                      c.priority === 2 ? 'bg-amber-100 text-amber-700' :
+                      c.priority === 3 ? 'bg-brand-100 text-brand-700' :
+                      'bg-stone-100 text-stone-700'
                     return (
-                      <tr key={c.po} className="hover:bg-stone-50">
+                      <tr key={c.po} className="hover:bg-stone-100 transition-colors">
                         <td className="px-3 py-2 text-left font-medium">{c.po} · {c.buyer}</td>
                         <td className="px-3 py-2 text-xs text-stone-600">{c.buyer}</td>
                         <td className="px-3 py-2 tabular-nums">{c.quantity.toLocaleString('en-IN')}</td>
@@ -332,18 +336,18 @@ const [calculated, setCalculated] = useState<{title:string; buyer:string; po:str
                         <td className="px-3 py-2 text-xs text-stone-600">{c.planned_start ?? '—'}</td>
                         <td className="px-3 py-2 text-xs text-stone-600">{c.planned_end ?? '—'}</td>
                         <td className="px-3 py-2">
-                          <span className={`inline-block rounded px-1.5 py-0.5 text-[10px] font-semibold ${
-                            c.priority === 1 ? 'bg-rose-100 text-rose-700' :
-                            c.priority === 2 ? 'bg-amber-100 text-amber-700' :
-                            c.priority === 3 ? 'bg-brand-100 text-brand-700' :
-                            'bg-stone-100 text-stone-700'
-                          }`}>P{c.priority}</span>
+                          <span className={`inline-block rounded px-1.5 py-0.5 text-[10px] font-semibold ${priorityClass}`}>P{c.priority}</span>
                         </td>
                       </tr>
                     )
                   })}
                 </tbody>
               </table>
+              {calculated.length > 0 && (
+                <div className="mt-4 text-sm text-stone-500">
+                  <p>Priority levels: <span className="text-rose-600 font-semibold">P1 = Urgent</span>, <span className="text-amber-600 font-semibold">P2 = High</span>, <span className="text-brand-600 font-semibold">P3 = Normal</span></p>
+                </div>
+              )}
             </div>
           </section>
 
