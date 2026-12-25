@@ -54,9 +54,8 @@ export function CalendarPage() {
   function selectDay(d: Date) {
     const key = keyOf(d)
     const row = byDate.get(key)
-    const isSunday = d.getDay() === 0
     setSelected(key)
-    setMode(isSunday ? 'holiday' : (row ? (row.is_workday ? 'working' : 'holiday') : 'working'))
+    setMode(row ? (row.is_workday ? 'working' : 'holiday') : 'working')
     setNote(row?.note ?? '')
   }
 
@@ -252,7 +251,7 @@ export function CalendarPage() {
                   </p>
                 )}
                 <p className="mt-3 text-xs text-stone-500">
-                  Sundays are always off. Only marked special days are holidays; every other day works.
+                  Sundays are off by default but can be marked as working days; only marked special days are holidays.
                 </p>
               </div>
             ) : (
@@ -268,7 +267,7 @@ export function CalendarPage() {
             <ul className="scroll-thin max-h-64 divide-y divide-stone-100 overflow-y-auto">
               {overrides.length === 0 && (
                 <li className="px-4 py-5 text-sm text-stone-500">
-                  No overrides yet. Sundays are off automatically.
+                  No overrides yet. Sundays are off by default.
                 </li>
               )}
               {overrides.map((r) => (
