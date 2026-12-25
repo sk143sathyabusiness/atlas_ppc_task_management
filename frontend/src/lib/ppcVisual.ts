@@ -17,6 +17,7 @@ export function notificationVisual(type: NotificationType): PpcState {
     case 'progress_update':
       return 'progress-saved'
     case 'security':
+    case 'revoked':
       return 'reminder'
     default:
       return 'in-progress'

@@ -54,9 +54,8 @@ export function CalendarPage() {
   function selectDay(d: Date) {
     const key = keyOf(d)
     const row = byDate.get(key)
-    const weekend = d.getDay() === 0 || d.getDay() === 6
     setSelected(key)
-    setMode(row ? (row.is_workday ? 'working' : 'holiday') : weekend ? 'holiday' : 'working')
+    setMode(row ? (row.is_workday ? 'working' : 'holiday') : 'working')
     setNote(row?.note ?? '')
   }
 
@@ -86,7 +85,7 @@ export function CalendarPage() {
         icon="calendar"
         eyebrow="Planning"
         title="Working calendar"
-        description="Click any day to set it as a working day or a holiday. Weekends are holidays by default."
+        description="Sundays are always off. Mark special days as holidays; every other day is a working day by default."
       />
 
       <div className="grid gap-4 lg:grid-cols-[1fr_320px]">
@@ -131,8 +130,11 @@ export function CalendarPage() {
               {days.map((d) => {
                 const key = keyOf(d)
                 const row = byDate.get(key)
-                const weekend = d.getDay() === 0 || d.getDay() === 6
-                const workday = row ? row.is_workday : !weekend
+                const isSunday = d.getDay() === 0
+                const workday = row ? row.is_workday : !isSunday
+                const offLabel = isSunday ? (
+                  <span className="mt-0.5 text-[10px] text-stone-400">off</span>
+                ) : null
                 const isSelected = selected === key
                 const isToday = key === todayKey
                 const ring = isSelected
@@ -163,9 +165,7 @@ export function CalendarPage() {
                       <span className={`mt-0.5 text-[10px] font-medium ${row.is_workday ? 'text-brand-700' : 'text-rose-600'}`}>
                         {row.is_workday ? 'working' : 'holiday'}
                       </span>
-                    ) : (
-                      weekend && <span className="mt-0.5 text-[10px] text-stone-400">off</span>
-                    )}
+                    ) : offLabel}
                     {isToday && (
                       <span className="absolute right-1.5 top-1.5 h-1.5 w-1.5 rounded-full bg-brand-500" aria-hidden="true" />
                     )}
@@ -176,7 +176,7 @@ export function CalendarPage() {
 
             <div className="mt-3.5 flex flex-wrap items-center gap-x-4 gap-y-2 border-t border-stone-100 pt-3 text-[11px] text-stone-500">
               <span className="flex items-center gap-1.5"><span className="h-2.5 w-2.5 rounded-sm border border-stone-300 bg-white" /> working day</span>
-              <span className="flex items-center gap-1.5"><span className="h-2.5 w-2.5 rounded-sm bg-stone-200" /> weekend / holiday</span>
+              <span className="flex items-center gap-1.5"><span className="h-2.5 w-2.5 rounded-sm bg-stone-200" /> Sunday / holiday</span>
               <span className="flex items-center gap-1.5"><span className="h-2.5 w-2.5 rounded-sm bg-rose-50 ring-1 ring-rose-300" /> holiday override</span>
               <span className="flex items-center gap-1.5"><span className="h-2.5 w-2.5 rounded-sm bg-brand-50 ring-1 ring-brand-400" /> working override</span>
             </div>
@@ -251,7 +251,7 @@ export function CalendarPage() {
                   </p>
                 )}
                 <p className="mt-3 text-xs text-stone-500">
-                  Weekends count as holidays unless you mark them as working.
+                  Sundays are off by default but can be marked as working days; only marked special days are holidays.
                 </p>
               </div>
             ) : (
@@ -267,7 +267,7 @@ export function CalendarPage() {
             <ul className="scroll-thin max-h-64 divide-y divide-stone-100 overflow-y-auto">
               {overrides.length === 0 && (
                 <li className="px-4 py-5 text-sm text-stone-500">
-                  No overrides yet. Weekends are holidays automatically.
+                  No overrides yet. Sundays are off by default.
                 </li>
               )}
               {overrides.map((r) => (

@@ -14,6 +14,7 @@ const TYPE_TONES: Record<NotificationType, 'brand' | 'sky' | 'rose' | 'violet' |
   mention: 'violet',
   progress_update: 'emerald',
   security: 'amber',
+  revoked: 'rose',
 }
 
 export function RecentDispatches() {

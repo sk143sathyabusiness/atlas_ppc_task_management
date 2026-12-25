@@ -73,6 +73,11 @@ export function TaskTable({ tasks }: { tasks: TaskWithDepartment[] }) {
                       {t.title}
                     </Link>
                     {t.style_ref && <div className="mt-0.5 font-mono text-[11px] text-stone-400">{t.style_ref}</div>}
+                    {t.revoked_at && (
+                      <div className="mt-0.5 text-[11px] text-rose-600">
+                        Revoked{t.revoke_reason ? ` · ${t.revoke_reason}` : ''}
+                      </div>
+                    )}
                   </td>
                   <td className="px-4 py-3">
                     {t.departments ? (
@@ -98,9 +103,15 @@ export function TaskTable({ tasks }: { tasks: TaskWithDepartment[] }) {
                     </div>
                   </td>
                   <td className="px-4 py-3">
-                    <Badge tone={statusTone[t.status]} dot>
-                      {statusLabel[t.status]}
-                    </Badge>
+                    {t.revoked_at ? (
+                      <Badge tone="rose" dot>
+                        Revoked
+                      </Badge>
+                    ) : (
+                      <Badge tone={statusTone[t.status]} dot>
+                        {statusLabel[t.status]}
+                      </Badge>
+                    )}
                   </td>
                   <td className="px-4 py-3">
                     <span className={`tabular-nums ${late ? 'font-medium text-rose-600' : 'text-stone-600'}`}>

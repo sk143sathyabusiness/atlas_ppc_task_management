@@ -103,6 +103,34 @@ export function useDeleteTask() {
   })
 }
 
+export interface RevokeResult {
+  revoked: number
+  skipped: number
+  revoked_ids: string[]
+  skipped_details: { id: string; title?: string; reason: string }[]
+}
+
+/** Revoke one assigned task or a whole selection. The database checks the right. */
+export function useRevokeTasks() {
+  const qc = useQueryClient()
+  return useMutation({
+    mutationFn: async ({ taskIds, reason }: { taskIds: string[]; reason?: string }): Promise<RevokeResult> => {
+      const { data, error } = await supabase.rpc('revoke_tasks', {
+        p_task_ids: taskIds,
+        p_reason: reason?.trim() || null,
+      })
+      if (error) throw error
+      return data as RevokeResult
+    },
+    onSuccess: () => {
+      qc.invalidateQueries({ queryKey: ['tasks'] })
+      qc.invalidateQueries({ queryKey: ['task'] })
+      qc.invalidateQueries({ queryKey: ['archived-tasks'] })
+      qc.invalidateQueries({ queryKey: ['activity'] })
+    },
+  })
+}
+
 export function useReportProgress() {
   const qc = useQueryClient()
   return useMutation({

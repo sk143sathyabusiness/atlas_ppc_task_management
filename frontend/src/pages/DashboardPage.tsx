@@ -15,7 +15,7 @@ import { kpiVisual, ppcAssetUrl } from '../lib/ppcVisual'
 import { ROLE_LABELS, roleProfile } from '../lib/roles'
 import type { TaskWithDepartment } from '../lib/types'
 
-type Scope = 'all' | 'late' | 'unstarted' | 'active' | 'done'
+type Scope = 'all' | 'late' | 'unstarted' | 'active' | 'done' | 'revoked'
 
 const todayKey = () => new Date().toLocaleDateString('en-CA', { timeZone: 'Asia/Kolkata' })
 
@@ -80,6 +80,8 @@ export function DashboardPage() {
         return all.filter((t) => isOpen(t) && t.done > 0)
       case 'done':
         return all.filter((t) => t.status === 'completed')
+      case 'revoked':
+        return all.filter((t) => t.revoked_at)
       default:
         return all
     }
@@ -105,6 +107,7 @@ export function DashboardPage() {
     { id: 'active' as const, label: 'In production', count: stats.active },
     { id: 'late' as const, label: 'Late', count: stats.late },
     { id: 'done' as const, label: 'Completed', count: stats.completed },
+    { id: 'revoked' as const, label: 'Revoked', count: (tasks ?? []).filter((t) => t.revoked_at).length },
   ]
 
   return (
@@ -220,7 +223,7 @@ export function DashboardPage() {
       {/* task workflow */}
       <TaskWorkflow
         tasks={tasks ?? []}
-        active={scope === 'unstarted' || scope === 'active' || scope === 'done' ? scope : null}
+        active={scope === 'unstarted' || scope === 'active' || scope === 'done' || scope === 'revoked' ? scope : null}
         onPick={(next) => setScope(next)}
         isLoading={isLoading}
       />

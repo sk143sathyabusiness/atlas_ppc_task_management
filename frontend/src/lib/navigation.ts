@@ -35,6 +35,12 @@ export const WORKSPACE_NAV: NavItem[] = [
     end: true,
   },
   {
+    to: '/production',
+    label: 'Production',
+    icon: 'building',
+    hint: 'PO balances, trip handovers and ex-factory alerts',
+  },
+  {
     to: '/insights',
     label: 'Insights',
     icon: 'insights',
@@ -46,6 +52,13 @@ export const WORKSPACE_NAV: NavItem[] = [
     icon: 'layers',
     hint: 'Turn the factory plan workbook into tasks',
     anyOf: ['tasks.create'],
+  },
+  {
+    to: '/revoke',
+    label: 'Revoke tasks',
+    icon: 'revoke',
+    hint: 'Take assigned tasks back, one or in bulk',
+    anyOf: ['tasks.revoke'],
   },
   {
     to: '/notifications',

@@ -21,6 +21,7 @@ const SENSITIVE = ['users.remove', 'permissions.manage']
 // the page is switched on.
 const PAGE_ACCESS: { label: string; perms: string[]; grant: string }[] = [
   { label: 'Overview', perms: ['admin.access'], grant: 'admin.access' },
+  { label: 'Revoke tasks', perms: ['tasks.revoke'], grant: 'tasks.revoke' },
   { label: 'Users', perms: ['users.add', 'users.approve', 'users.role', 'users.department', 'users.remove'], grant: 'users.add' },
   { label: 'Departments', perms: ['departments.manage'], grant: 'departments.manage' },
   { label: 'Calendar', perms: ['calendar.manage'], grant: 'calendar.manage' },

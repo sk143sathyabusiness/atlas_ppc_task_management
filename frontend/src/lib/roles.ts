@@ -44,9 +44,9 @@ export function isAdminRole(role: UserRole): boolean {
 // team roster and the login page.
 export const ROLE_ACCESS: Record<UserRole, string[]> = {
   master_admin: ['Full control', 'Approve accounts', 'Assign any role', 'Admin dashboard', 'Create & edit tasks'],
-  admin: ['Approve accounts', 'Assign roles', 'Admin dashboard', 'Create & edit tasks'],
+  admin: ['Approve accounts', 'Assign roles', 'Revoke assigned tasks', 'Admin dashboard', 'Create & edit tasks'],
   ppc: ['Assign HOD / member', 'Admin dashboard', 'Create & edit tasks'],
-  management: ['View every department', 'Oversight only'],
+  management: ['View every department', 'Revoke assigned tasks', 'Oversight'],
   hod: ['Lead one department', 'Report progress'],
   member: ['Work on assigned tasks', 'Report progress'],
 }
@@ -144,7 +144,7 @@ export const ROLE_PROFILES: Record<UserRole, RoleProfile> = {
       { title: 'See every department', detail: 'Compare progress, load and risk across the whole floor.' },
       { title: 'Approve accounts when needed', detail: 'You can approve pending people and unblock hiring.' },
       { title: 'Challenge the forecast', detail: 'Use risk and ETA to ask the right questions early.' },
-      { title: 'Stay out of the edit path', detail: 'Your access is read-focused by design.' },
+      { title: 'Revoke work when needed', detail: 'Take assigned tasks back from a department, one task or a whole week at once.' },
     ],
     startHere: [
       { label: 'Insights', to: '/insights' },

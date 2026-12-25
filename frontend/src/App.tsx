@@ -15,6 +15,8 @@ import { AddPersonPage } from './pages/AddPersonPage'
 import { AccountPage } from './pages/AccountPage'
 import { AccessPage } from './pages/AccessPage'
 import { PlanImportPage } from './pages/PlanImportPage'
+import { ProductionPage } from './production/ProductionPage'
+import { RevokeTasksPage } from './pages/RevokeTasksPage'
 import { AdminLayout } from './pages/admin/AdminLayout'
 import { OverviewPage } from './pages/admin/OverviewPage'
 import { UsersPage } from './pages/admin/UsersPage'
@@ -62,6 +64,8 @@ function App() {
                 <Route path="/account" element={<AccountPage />} />
                 <Route path="/access" element={<AccessPage />} />
                 <Route path="/import" element={<PlanImportPage />} />
+                <Route path="/production" element={<ProductionPage />} />
+                <Route path="/revoke" element={<RevokeTasksPage />} />
                 <Route path="/admin" element={<AdminGate />}>
                   <Route index element={<AdminHome />} />
                   <Route path="users" element={<UsersPage />} />
