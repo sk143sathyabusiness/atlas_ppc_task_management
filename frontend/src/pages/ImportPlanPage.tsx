@@ -35,8 +35,8 @@ export function ImportPlanPage() {
   const [files, setFiles] = useState<UploadedFile[]>(FILE_SLOTS.map(f => ({ ...f })))
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
-const [articles, setArticles] = useState<Article[]>([])
-const [calculated, setCalculated] = useState<{title:string; buyer:string; po:string; quantity:number; department_id:string; planned_start:string|null; planned_end:string|null; priority:number}[]>([])
+  const [articles, setArticles] = useState<Article[]>([])
+  const [calculated, setCalculated] = useState<{title:string; buyer:string; po:string; quantity:number; department_id:string; planned_start:string|null; planned_end:string|null; priority:number}[]>([])
   const [result, setResult] = useState<{created:number; failed:string[]}|null>(null)
 
   const canManage = has('tasks.create')
@@ -234,21 +234,21 @@ const [calculated, setCalculated] = useState<{title:string; buyer:string; po:str
       />
 
       {/* 1. File uploads */}
-      <section className="card animate-rise overflow-hidden">
-        <div className="flex items-center gap-2 border-b border-stone-100 px-4 py-2.5">
-          <span className="grid h-5 w-5 place-items-center rounded-full bg-stone-900 text-[10px] font-bold text-white">1</span>
+      <section className="card animate-enter">
+        <div className="flex items-center gap-2 border-b border-divider px-4 py-3">
+          <span className="grid h-5 w-5 place-items-center rounded-lg bg-stone-900 text-[10px] font-bold text-white">1</span>
           <h2 className="text-sm font-semibold text-stone-900">Upload four files</h2>
           <span className={`ml-auto text-[11px] ${readyCount === 4 ? 'text-emerald-600 font-semibold' : 'text-stone-400'}`}>
             {readyCount} of 4 uploaded
           </span>
         </div>
-        <div className="p-4 grid gap-3 sm:grid-cols-4">
+        <div className="p-4 grid grid-cols-1 gap-3 sm:grid-cols-2 md:grid-cols-4">
           {files.map((slot, i) => {
             const hasFile = !!slot.file
             return (
               <div key={slot.key} className="flex flex-col gap-2">
                 <label className="text-xs font-medium text-stone-600 uppercase tracking-wider">{slot.label}</label>
-                <div className={`relative group flex items-center gap-2 rounded-lg border px-3 py-2 ${hasFile ? 'border-emerald-500 bg-emerald-50' : 'border-stone-200 bg-stone-50/50'}`}>
+                <div className={`relative group flex items-center gap-2 rounded-xl border border-stone-200 bg-stone-50/50 transition-colors hover:border-stone-400 hover:bg-stone-100 ${hasFile ? 'border-emerald-500 bg-emerald-50' : ''}`}>
                   <input
                     type="file"
                     accept={slot.accept}
@@ -272,27 +272,27 @@ const [calculated, setCalculated] = useState<{title:string; buyer:string; po:str
                     <button
                       type="button"
                       onClick={() => clearFile(i)}
-                      className="text-rose-600 hover:text-rose-800 text-xs"
+                      className="text-emerald-600 hover:text-emerald-800 text-xs"
                       title="Remove"
                     >
                       <Icon name="x" size={12} />
                     </button>
                   )}
-                  <span className={`text-[10px] ${hasFile ? 'text-emerald-600' : 'text-stone-400'}`}>
+                  <span className="text-[10px] ${hasFile ? 'text-emerald-600' : 'text-stone-400'}">
                     {slot.accept}
                   </span>
                 </div>
-                {slot.error && <p className="text-[10px] text-rose-600">{slot.error}</p>}
+                {slot.error && <p className="text-[10px] text-emerald-600">{slot.error}</p>}
               </div>
             )
           })}
         </div>
         {error && (
-          <p className="mt-3 flex items-start gap-1.5 rounded-lg bg-rose-50 px-3 py-2 text-sm text-rose-700">
+          <p className="mt-3 flex items-start gap-1.5 rounded-xl bg-rose-50 px-3 py-2 text-sm text-rose-700">
             <Icon name="alert" size={14} className="mt-0.5 shrink-0" /> {error}
           </p>
         )}
-        <div className="p-3 border-t border-stone-100">
+        <div className="p-3 border-t border-divider">
           <button
             type="button"
             onClick={processFiles}
@@ -307,9 +307,9 @@ const [calculated, setCalculated] = useState<{title:string; buyer:string; po:str
       {/* 2. Calculation preview */}
       {calculated.length > 0 && (
         <>
-          <section className="card animate-rise overflow-hidden">
-            <div className="flex items-center justify-between border-b border-stone-100 px-4 py-2.5">
-              <span className="grid h-5 w-5 place-items-center rounded-full bg-stone-900 text-[10px] font-bold text-white">2</span>
+          <section className="card animate-enter">
+            <div className="flex items-center justify-between border-b border-divider px-4 py-3">
+              <span className="grid h-5 w-5 place-items-center rounded-lg bg-stone-900 text-[10px] font-bold text-white">2</span>
               <h2 className="text-sm font-semibold text-stone-900">Calculated tasks</h2>
               <span className="text-[11px] text-stone-400">{calculated.length} tasks from {articles.length} articles</span>
             </div>
@@ -352,8 +352,8 @@ const [calculated, setCalculated] = useState<{title:string; buyer:string; po:str
           </section>
 
           {/* 3. Create */}
-          <section className="card animate-rise sticky bottom-4 z-20 flex flex-wrap items-center gap-3 px-4 py-3 shadow-lift">
-            <span className="grid h-5 w-5 place-items-center rounded-full bg-stone-900 text-[10px] font-bold text-white">3</span>
+          <section className="card animate-enter sticky bottom-4 z-20 flex flex-wrap items-center gap-3 px-4 py-3 shadow-lift">
+            <span className="grid h-5 w-5 place-items-center rounded-lg bg-stone-900 text-[10px] font-bold text-white">3</span>
             <div className="min-w-0">
               <p className="text-sm font-semibold text-stone-900">Create {calculated.length} task{calculated.length === 1 ? '' : 's'}</p>
               <p className="text-[11px] text-stone-500">
