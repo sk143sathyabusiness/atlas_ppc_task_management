@@ -36,7 +36,7 @@ export function PackingPage() {
   return (
     <div className="mx-auto max-w-7xl px-4 py-6 sm:px-6">
       <div className="mb-4"><LiveBanner state={live.state} staleUpstream={live.staleUpstream} retryCount={live.retryCount} paused={live.paused} onRefresh={() => void live.manualRefresh()} intervalMs={live.intervalMs} onIntervalChange={live.setIntervalMs} /></div>
-      <PageHeader title="Packing readiness" description="Physical packing readiness (packed/goods-ready vs ordered). WH planning comparison stays separate." actions={<Link to="/warehouse" className="text-sm text-sky-700 hover:underline">WH planning comparison</Link>} />
+      <PageHeader title="Packing readiness" description="Physical packing readiness (packed/goods-ready vs ordered). WH planning comparison stays separate." actions={<span className="flex items-center gap-4"><Link to="/po-tracker?focus=packing" className="text-sm text-sky-700 hover:underline">Open PO tracker (packing)</Link><Link to="/warehouse" className="text-sm text-sky-700 hover:underline">WH planning comparison</Link></span>} />
       {error && <div className="mb-4 rounded-xl border border-red-100 bg-red-50 px-4 py-3 text-sm text-red-700">{error}</div>}
       <div className="mb-4 grid grid-cols-2 gap-3 sm:grid-cols-5">
         {(Object.keys(LABEL) as PackingReadiness[]).map((k) => (

@@ -1,4 +1,4 @@
-export type SourceRole = 'meeting' | 'bom' | 'master' | 'plan'
+export type SourceRole = 'meeting' | 'bom' | 'master' | 'plan' | 'history'
 
 export type LiveState = 'live' | 'reconnecting'
 
