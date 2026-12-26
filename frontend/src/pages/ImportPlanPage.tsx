@@ -10,7 +10,10 @@ import { identityKey, readProduction, type Article } from '../production/import'
 import { localDay } from '../production/model'
 import { supabase } from '../lib/supabase'
 import { Icon } from '../components/icons'
+import { MonthWeekBoard } from '../components/MonthWeekBoard'
+import type { MonthWeekBasis } from '../production/monthWeek'
 import { listAssignments } from '../production/tasks'
+import { cancelSaveJob, startSaveJob, useSaveJob } from '../production/saveJob'
 import { PageHeader } from '../components/ui'
 import {
   setDriveLink,
@@ -50,6 +53,7 @@ const SLOTS: Slot[] = [
   { role: 'bom', label: 'BOM', accept: '.xlsx,.xlsb,.csv', mode: 'upload', file: null, link: '', busy: false, error: null },
   { role: 'master', label: 'Trims Master', accept: '.xlsx,.xlsb,.csv', mode: 'upload', file: null, link: '', busy: false, error: null },
   { role: 'plan', label: 'Factory Plan', accept: '.xlsx,.xlsb,.csv', mode: 'upload', file: null, link: '', busy: false, error: null },
+  { role: 'history', label: 'PO Alert History (Excel)', accept: '.xlsx', mode: 'drive', file: null, link: '', busy: false, error: null },
 ]
 
 const EMPTY_STATUS: Record<SourceRole, SourceStatus> = {
@@ -57,6 +61,7 @@ const EMPTY_STATUS: Record<SourceRole, SourceStatus> = {
   bom: { role: 'bom', source_kind: null, location: null, original_name: null, last_synced: null, last_error: null, has_document: false },
   master: { role: 'master', source_kind: null, location: null, original_name: null, last_synced: null, last_error: null, has_document: false },
   plan: { role: 'plan', source_kind: null, location: null, original_name: null, last_synced: null, last_error: null, has_document: false },
+  history: { role: 'history', source_kind: null, location: null, original_name: null, last_synced: null, last_error: null, has_document: false },
 }
 
 export function ImportPlanPage() {
@@ -69,7 +74,9 @@ export function ImportPlanPage() {
   const [articles, setArticles] = useState<Article[]>([])
   const [taskCount, setTaskCount] = useState<number | null>(null)
   const [calculated, setCalculated] = useState<Calc[]>([])
-  const [result, setResult] = useState<{ created: number; updated: number; failed: string[] } | null>(null)
+  const job = useSaveJob()
+  const saving = job.state === 'running'
+  const [basis, setBasis] = useState<MonthWeekBasis>('pp')
 
   const canManage = has('tasks.create')
 
@@ -132,7 +139,6 @@ export function ImportPlanPage() {
     setBusy(true)
     setArticles([])
     setCalculated([])
-    setResult(null)
     try {
       const meetingSlot = slots.find((slot) => slot.role === 'meeting')
       if (!meetingSlot?.file) throw new Error('Select the meeting file first.')
@@ -163,89 +169,19 @@ export function ImportPlanPage() {
   }
 
   async function saveAll() {
-    if (calculated.length === 0) return
-    setBusy(true)
+    if (calculated.length === 0 || saving) return
     setError('')
-    setResult(null)
     try {
-      const me = profiles?.[0]
+      const authUser = await supabase.auth?.getUser?.()
+      const me = authUser?.data?.user ? { id: authUser.data.user.id } : profiles?.[0]
       if (!me) throw new Error('No user profile found')
-
-      const keys = [...new Set(calculated.map((c) => c.identity))]
-      const existing = new Map<string, { id: string; version: number; identity_key: string | null }>()
-      for (let i = 0; i < keys.length; i += 200) {
-        const chunk = keys.slice(i, i + 200)
-        const { data, error: qErr } = await supabase
-          .from('production_lines')
-          .select('id, version, identity_key')
-          .in('identity_key', chunk)
-        if (qErr) throw qErr
-        for (const row of data ?? []) existing.set(String(row.identity_key), row as { id: string; version: number; identity_key: string | null })
-      }
-
-      let created = 0
-      let updated = 0
-      const failed: string[] = []
-      for (const c of calculated) {
-        try {
-          const ex = existing.get(c.identity)
-          const data = {
-            buyer: c.buyer,
-            po: c.po,
-            identity_key: c.identity,
-            ordered: c.quantity,
-            pp: c.planned_start,
-            ex: c.planned_end,
-            designNo: c.article.designNo,
-            design: c.article.design,
-            article: c.article.article,
-            product: c.article.product,
-            size: c.article.size,
-            colour: c.article.colour,
-            process: c.article.process,
-          }
-          const cmd = ex
-            ? { request: crypto.randomUUID(), op: 'update', line: ex.id, version: ex.version, note: 'reimport from meeting file', data, identity: c.identity }
-            : { request: crypto.randomUUID(), op: 'import', identity: c.identity, data, version: 1 }
-
-          const { error: rpcError, data: lineId } = await supabase.rpc('production_apply', { cmd })
-          if (rpcError) {
-            failed.push(`${c.po}: ${rpcError.message}`)
-            continue
-          }
-          if (ex) {
-            updated++
-          } else {
-            const { error: taskError } = await supabase.from('tasks').insert({
-              title: c.title,
-              style_ref: c.po,
-              quantity: c.quantity,
-              department_id: c.department_id,
-              created_by: me.id,
-              priority: c.priority,
-              planned_start: c.planned_start,
-              planned_end: c.planned_end,
-              production_line_id: lineId,
-            })
-            if (taskError) {
-              failed.push(`${c.po}: ${taskError.message}`)
-              continue
-            }
-            created++
-          }
-        } catch (err) {
-          failed.push(`${c.po}: ${err instanceof Error ? err.message : 'Unknown error'}`)
-        }
-      }
-      setResult({ created, updated, failed })
+      void startSaveJob(calculated, me.id)
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Save failed')
-    } finally {
-      setBusy(false)
     }
   }
 
-  const readyCount = Object.values(statuses).filter((s) => s.has_document).length
+  const readyCount = slots.filter((s) => s.role !== 'history' && statuses[s.role]?.has_document).length
 
   if (!canManage) {
     return (
@@ -278,7 +214,7 @@ export function ImportPlanPage() {
 
       <div className="grid gap-4 md:grid-cols-2">
         {slots.map((slot, index) => {
-          const st = statuses[slot.role]
+          const st = statuses[slot.role] ?? EMPTY_STATUS[slot.role]
           return (
             <section key={slot.role} className="card p-5">
               <div className="mb-4 flex items-start justify-between gap-3">
@@ -404,6 +340,10 @@ export function ImportPlanPage() {
               <span className="text-stone-600">Report snapshot ready</span>
               <Link to="/reports" className="font-medium text-stone-900 underline underline-offset-4">View report</Link>
             </div>
+            <div className="flex items-center justify-between rounded-xl border border-amber-200 bg-amber-50 px-3 py-2 text-sm">
+              <span className="text-stone-700">PO tracker: <span className="font-semibold text-rose-700">{engineArticles.articles.filter((a) => a.tracker?.state === 'breach').length}</span> breach, <span className="font-semibold text-amber-800">{engineArticles.articles.filter((a) => a.tracker?.state === 'watch').length}</span> watch</span>
+              <Link to="/po-tracker" className="font-medium text-stone-900 underline underline-offset-4">Open PO tracker</Link>
+            </div>
             <div className="flex items-center justify-between rounded-xl border border-stone-200 bg-stone-50 px-3 py-2 text-sm">
               <span className="text-stone-600">Packed &gt; 0: <span className="font-semibold text-stone-900">{engineArticles.articles.filter((a) => (a.packed ?? 0) > 0).length}</span></span>
               <Link to="/packing" className="font-medium text-stone-900 underline underline-offset-4">View packing</Link>
@@ -428,6 +368,9 @@ export function ImportPlanPage() {
               <Link to="/trims" className="font-medium text-stone-900 underline underline-offset-4">View trims</Link>
             </div>
           </div>
+          <div className="mt-5 border-t border-stone-100 pt-4">
+            <MonthWeekBoard articles={engineArticles.articles} basis={basis} onBasisChange={setBasis} />
+          </div>
         </section>
       )}
 
@@ -438,11 +381,31 @@ export function ImportPlanPage() {
               <p className="text-sm font-semibold text-stone-900">Calculated tasks</p>
               <p className="mt-1 text-xs text-stone-500">{calculated.length} rows ready. Existing identity keys will be updated, new ones imported.</p>
             </div>
-            <button className="btn btn-primary gap-2" onClick={() => void saveAll()} disabled={busy}>
-              <Icon name="check" size={16} />
-              Save all
-            </button>
+            <div className="flex items-center gap-2">
+              {saving && (
+                <button className="btn btn-secondary gap-2" onClick={() => cancelSaveJob()}>
+                  Cancel
+                </button>
+              )}
+              <button className="btn btn-primary gap-2" onClick={() => void saveAll()} disabled={busy || saving}>
+                <Icon name={saving ? 'refresh' : 'check'} size={16} className={saving ? 'animate-spin' : ''} />
+                {saving ? `Saving ${job.processed}/${job.total}...` : 'Save all'}
+              </button>
+            </div>
           </div>
+          {saving && (
+            <div className="mt-3">
+              <div className="h-2 w-full overflow-hidden rounded-full bg-stone-100">
+                <div
+                  className="h-full rounded-full bg-brand-500 transition-all"
+                  style={{ width: `${job.total ? Math.round((job.processed / job.total) * 100) : 0}%` }}
+                />
+              </div>
+              <p className="mt-1 text-xs text-stone-500">
+                Saving in the background. You can open other pages. {job.processed} of {job.total} done, {job.created} created, {job.updated} updated.
+              </p>
+            </div>
+          )}
           <div className="mt-4 overflow-auto">
             <table className="w-full min-w-[720px] text-left text-sm">
               <thead>
@@ -473,13 +436,17 @@ export function ImportPlanPage() {
         </section>
       )}
 
-      {result && (
-        <section className={`card p-5 ${result.failed.length ? 'border-amber-200 bg-amber-50/50' : 'border-emerald-200 bg-emerald-50/40'}`}>
-          <p className="text-sm font-semibold text-stone-900">Import result</p>
-          <p className="mt-1 text-sm text-stone-600">{result.created} created | {result.updated} updated | {result.failed.length} failed</p>
-          {result.failed.length > 0 && (
+      {(job.state === 'done' || job.state === 'error') && (
+        <section className={`card p-5 ${job.state === 'error' || job.failed.length ? 'border-amber-200 bg-amber-50/50' : 'border-emerald-200 bg-emerald-50/40'}`}>
+          <p className="text-sm font-semibold text-stone-900">Import result{job.cancelled ? ' (cancelled)' : ''}</p>
+          {job.error ? (
+            <p className="mt-1 text-sm text-rose-700" role="alert">{job.error}</p>
+          ) : (
+            <p className="mt-1 text-sm text-stone-600">{job.created} created | {job.updated} updated | {job.failed.length} failed | {job.processed} of {job.total} rows done</p>
+          )}
+          {job.failed.length > 0 && (
             <ul className="mt-3 space-y-1 text-xs text-rose-700">
-              {result.failed.slice(0, 20).map((f, i) => <li key={i}>{f}</li>)}
+              {job.failed.slice(0, 20).map((f, i) => <li key={i}>{f}</li>)}
             </ul>
           )}
         </section>

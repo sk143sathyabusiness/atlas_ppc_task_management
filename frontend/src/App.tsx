@@ -23,6 +23,7 @@ import { TrimsPage } from './pages/TrimsPage'
 import { PackingPage } from './pages/PackingPage'
 import { AgeingPage } from './pages/AgeingPage'
 import { ReportsPage } from './pages/ReportsPage'
+import { PoTrackerPage } from './pages/PoTrackerPage'
 import { TasksPage } from './pages/TasksPage'
 import { RevokeTasksPage } from './pages/RevokeTasksPage'
 import { AdminLayout } from './pages/admin/AdminLayout'
@@ -80,6 +81,7 @@ function App() {
                 <Route path="/packing" element={<PackingPage />} />
                 <Route path="/ageing" element={<AgeingPage />} />
                 <Route path="/reports" element={<ReportsPage />} />
+                <Route path="/po-tracker" element={<PoTrackerPage />} />
                 <Route path="/tasks" element={<TasksPage />} />
                 <Route path="/revoke" element={<RevokeTasksPage />} />
                 <Route path="/admin" element={<AdminGate />}>

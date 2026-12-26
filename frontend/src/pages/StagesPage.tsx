@@ -40,7 +40,7 @@ export function StagesPage() {
           <h1 className="mt-2 text-3xl font-semibold tracking-tight text-neutral-950">Cutting, sewing, checking</h1>
           <p className="mt-2 max-w-2xl text-sm leading-6 text-neutral-600">Stage quantities from the meeting file. Read-only.</p>
         </div>
-        <Link to="/import-plan" className="text-sm font-medium text-neutral-700 underline underline-offset-4">Import plan</Link>
+        <span className="flex flex-col items-end gap-1 text-sm font-medium text-neutral-700"><Link to="/po-tracker?focus=cutting" className="underline underline-offset-4">Open PO tracker (cutting)</Link><Link to="/po-tracker?focus=stitching" className="underline underline-offset-4">Open PO tracker (stitching)</Link><Link to="/import-plan" className="underline underline-offset-4">Import plan</Link></span>
       </div>
 
       {error ? <div className="mt-4 rounded-lg border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-800">{error}</div> : null}

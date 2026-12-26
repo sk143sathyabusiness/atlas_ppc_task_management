@@ -67,15 +67,15 @@ describe('ImportPlanPage', () => {
 
   it('each slot shows Upload, Drive, OneDrive tabs', async () => {
     await renderPage()
-    expect(screen.getAllByRole('button', { name: 'Upload' }).length).toBe(4)
-    expect(screen.getAllByRole('button', { name: 'Drive' }).length).toBe(4)
-    expect(screen.getAllByRole('button', { name: 'OneDrive' }).length).toBe(4)
+    expect(screen.getAllByRole('button', { name: 'Upload' }).length).toBe(5)
+    expect(screen.getAllByRole('button', { name: 'Drive' }).length).toBe(5)
+    expect(screen.getAllByRole('button', { name: 'OneDrive' }).length).toBe(5)
   })
 
   it('switching to Drive shows link input and submit calls setDriveLink', async () => {
     await renderPage()
     fireEvent.click(screen.getAllByRole('button', { name: 'Drive' })[1])
-    fireEvent.change(screen.getByPlaceholderText('https://drive.google.com/...'), { target: { value: 'https://drive.google.com/file/d/1' } })
+    fireEvent.change(screen.getAllByPlaceholderText('https://drive.google.com/...')[0], { target: { value: 'https://drive.google.com/file/d/1' } })
     fireEvent.click(screen.getAllByRole('button', { name: 'Connect' })[0])
     await flush()
     expect(mocks.setDriveLink).toHaveBeenCalledWith('bom', 'https://drive.google.com/file/d/1')
@@ -84,7 +84,7 @@ describe('ImportPlanPage', () => {
   it('switching to OneDrive shows link input and submit calls setOneDriveLink', async () => {
     await renderPage()
     fireEvent.click(screen.getAllByRole('button', { name: 'OneDrive' })[2])
-    fireEvent.change(screen.getByPlaceholderText('https://1drv.ms/...'), { target: { value: 'https://1drv.ms/x/s!a' } })
+    fireEvent.change(screen.getAllByPlaceholderText('https://1drv.ms/...')[0], { target: { value: 'https://1drv.ms/x/s!a' } })
     fireEvent.click(screen.getAllByRole('button', { name: 'Connect' })[0])
     await flush()
     expect(mocks.setOneDriveLink).toHaveBeenCalledWith('master', 'https://1drv.ms/x/s!a')

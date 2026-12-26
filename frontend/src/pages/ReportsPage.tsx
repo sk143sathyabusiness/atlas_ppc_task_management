@@ -9,6 +9,10 @@ import { ageingFromArticle } from '../production/ageing'
 import { packingReadiness } from '../production/packing'
 import { buildReport, reportRows, toCsv, REPORT_COLUMNS } from '../production/report'
 import type { EngineArticle } from '../production/engineClient'
+import { MonthWeekBoard, type WeekFilter } from '../components/MonthWeekBoard'
+import { PoTrackerBoard } from '../components/PoTrackerBoard'
+import { articleEtas, poEtas } from '../production/tracker'
+import { articleWeekStart, poKeyOf, weekLabel, type MonthWeekBasis } from '../production/monthWeek'
 
 function issues(a: EngineArticle) {
   const flags = []
@@ -41,10 +45,16 @@ export function ReportsPage() {
   const [search, setSearch] = useState('')
   const [filter, setFilter] = useState('all')
   const [offset, setOffset] = useState(0)
+  const [basis, setBasis] = useState<MonthWeekBasis>('pp')
+  const [weekFilter, setWeekFilter] = useState<WeekFilter | null>(null)
+  const [poFilter, setPoFilter] = useState<string | null>(null)
   const report = useMemo(() => buildReport(articles, tasks.filter(t => desk.articleMap.has(t.article_id))), [articles, tasks, desk.articleMap])
+  const etas = useMemo(() => ({ byPo: poEtas(articles, tasks), byArticle: articleEtas(tasks) }), [articles, tasks])
   const lines = useMemo(() => articles.map(a => ({ article:a, flags:issues(a), age:ageingFromArticle(a) })), [articles])
   const visible = lines.filter(({article, flags, age}) => {
     if (!matchesArticle(article, search)) return false
+    if (weekFilter && articleWeekStart(article, weekFilter.basis) !== weekFilter.start) return false
+    if (poFilter && poKeyOf(article) !== poFilter) return false
     switch (filter) {
       case 'all': return true
       case 'exceptions': return flags.length > 0
@@ -56,7 +66,7 @@ export function ReportsPage() {
     }
   })
   const page = Math.min(offset, Math.max(0, Math.ceil(visible.length / pageSize)-1))
-  function apply(value:string) { setFilter(value); setOffset(0) }
+  function apply(value:string) { setFilter(value); setWeekFilter(null); setPoFilter(null); setOffset(0) }
   function exportCsv() {
     const rows = reportRows(visible.map(line => line.article), tasks)
     const url = URL.createObjectURL(new Blob([toCsv(rows, REPORT_COLUMNS)], { type:'text/csv;charset=utf-8' }))
@@ -111,6 +121,23 @@ export function ReportsPage() {
             </details>
           </div>
         </section>
+        <section className="card p-4" aria-label="Month and week">
+          <MonthWeekBoard articles={articles} basis={basis}
+            onBasisChange={(b) => { setBasis(b); setWeekFilter(null) }}
+            activeWeek={weekFilter}
+            onPickWeek={(w) => setWeekFilter((prev) => prev && prev.basis === w.basis && prev.start === w.start ? null : w)}
+            activePo={poFilter}
+            onPickPo={(k) => setPoFilter((prev) => prev === k ? null : k)} />
+          {(weekFilter || poFilter) && <p role="status" className="mt-3 flex flex-wrap items-center gap-2 text-xs text-stone-700">
+            {weekFilter && <span className="inline-flex items-center gap-2">Showing week {weekFilter.start ? weekLabel(weekFilter.start) : 'No date'} ({weekFilter.basis === 'pp' ? 'PP date' : 'Ex-factory date'})
+              <button className="font-semibold underline underline-offset-4" onClick={() => setWeekFilter(null)}>Clear week</button></span>}
+            {poFilter && <span className="inline-flex items-center gap-2">Showing PO {poFilter.split('|')[1] || 'No PO'}
+              <button className="font-semibold underline underline-offset-4" onClick={() => setPoFilter(null)}>Clear PO</button></span>}
+          </p>}
+        </section>
+        <section className="card p-4" aria-label="PO tracker">
+          <PoTrackerBoard articles={articles} initialPo={poFilter} limit={8} etas={etas} />
+        </section>
         <section className="card overflow-hidden" aria-label="Article report">
           <div className="flex flex-col gap-3 border-b border-stone-200 p-4 md:flex-row md:items-center">
             <DeskSearch label="Search buyer, PO or article" value={search} change={v => { setSearch(v); setOffset(0) }} />
@@ -144,7 +171,7 @@ export function ReportsPage() {
               </div>
             </li>)}
           </ul>
-          {!visible.length && <div className="p-8 text-center text-sm text-stone-600">No articles match this view. <button className="font-semibold underline" onClick={() => {setSearch(''); apply('all')}}>Clear filters</button></div>}
+          {!visible.length && <div className="p-8 text-center text-sm text-stone-600">No articles match this view. <button className="font-semibold underline" onClick={() => {setSearch(''); setWeekFilter(null); setPoFilter(null); apply('all')}}>Clear filters</button></div>}
           <DeskPager count={visible.length} page={page} change={setOffset} />
         </section>
       </>}

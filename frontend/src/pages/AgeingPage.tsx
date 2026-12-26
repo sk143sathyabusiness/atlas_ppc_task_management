@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState } from 'react'
+import { Link } from 'react-router-dom'
 import { useLiveUpdate } from '../hooks/useLiveUpdate'
 import { LiveBanner } from '../components/LiveBanner'
 import { ageingFromArticle, type AgeBucket } from '../production/ageing'
@@ -29,6 +30,7 @@ export function AgeingPage() {
         <p className="text-xs font-semibold uppercase tracking-[0.24em] text-stone-400">Production</p>
         <h1 className="mt-2 text-2xl font-semibold text-stone-900">Ageing</h1>
         <p className="mt-1 text-sm text-stone-500">PP-date ageing and ex-factory overdue (IST, read-only).</p>
+        <Link to="/po-tracker?focus=ex" className="mt-1 inline-block text-sm font-medium text-brand-800 underline underline-offset-4">Open PO tracker (ex-factory)</Link>
       </div>
       <LiveBanner state={live.state} staleUpstream={live.staleUpstream} retryCount={live.retryCount} paused={live.paused} onRefresh={() => void live.manualRefresh()} intervalMs={live.intervalMs} onIntervalChange={live.setIntervalMs} />
       {live.error ? <div className="rounded-lg border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-800">{live.error}</div> : null}
