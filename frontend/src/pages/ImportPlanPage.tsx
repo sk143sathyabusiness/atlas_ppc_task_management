@@ -1,63 +1,131 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
+import { LiveBanner } from '../components/LiveBanner'
+import { StaleChip } from '../components/StaleChip'
+import { useLiveUpdate } from '../hooks/useLiveUpdate'
 import { useDepartments } from '../hooks/useDepartments'
 import { useMyPermissions } from '../hooks/usePermissions'
 import { useProfiles } from '../hooks/useProfiles'
-import { readProduction, type Article } from '../production/import'
-import { parseWorkbook, type PlanLine } from '../lib/planImport'
-import { readPlanFile } from '../lib/planFile'
-import { isPlanFile } from '../lib/planFile'
+import { identityKey, readProduction, type Article } from '../production/import'
 import { localDay } from '../production/model'
 import { supabase } from '../lib/supabase'
 import { Icon } from '../components/icons'
+import { listAssignments } from '../production/tasks'
 import { PageHeader } from '../components/ui'
+import {
+  setDriveLink,
+  setOneDriveLink,
+  uploadSource,
 
-type UploadedFile = {
-  key: string
+  type SourceRole,
+  type SourceStatus,
+} from '../production/engineClient'
+
+type Slot = {
+  role: SourceRole
   label: string
   accept: string
+  mode: 'upload' | 'drive' | 'onedrive'
   file: File | null
-  data: unknown
+  link: string
+  busy: boolean
   error: string | null
 }
 
-const FILE_SLOTS: UploadedFile[] = [
-  { key: 'meeting', label: 'Meeting File', accept: '.xlsx', file: null, data: null, error: null },
-  { key: 'plan', label: 'Factory Plan', accept: '.xlsx,.xlsb,.csv', file: null, data: null, error: null },
-  { key: 'trims', label: 'Trims File', accept: '.xlsx,.csv', file: null, data: null, error: null },
-  { key: 'release', label: 'Release File', accept: '.xlsx,.csv', file: null, data: null, error: null },
+type Calc = {
+  title: string
+  buyer: string
+  po: string
+  quantity: number
+  department_id: string
+  planned_start: string | null
+  planned_end: string | null
+  priority: number
+  identity: string
+  article: Article
+}
+
+const SLOTS: Slot[] = [
+  { role: 'meeting', label: 'Meeting File', accept: '.xlsx', mode: 'upload', file: null, link: '', busy: false, error: null },
+  { role: 'bom', label: 'BOM', accept: '.xlsx,.xlsb,.csv', mode: 'upload', file: null, link: '', busy: false, error: null },
+  { role: 'master', label: 'Trims Master', accept: '.xlsx,.xlsb,.csv', mode: 'upload', file: null, link: '', busy: false, error: null },
+  { role: 'plan', label: 'Factory Plan', accept: '.xlsx,.xlsb,.csv', mode: 'upload', file: null, link: '', busy: false, error: null },
 ]
+
+const EMPTY_STATUS: Record<SourceRole, SourceStatus> = {
+  meeting: { role: 'meeting', source_kind: null, location: null, original_name: null, last_synced: null, last_error: null, has_document: false },
+  bom: { role: 'bom', source_kind: null, location: null, original_name: null, last_synced: null, last_error: null, has_document: false },
+  master: { role: 'master', source_kind: null, location: null, original_name: null, last_synced: null, last_error: null, has_document: false },
+  plan: { role: 'plan', source_kind: null, location: null, original_name: null, last_synced: null, last_error: null, has_document: false },
+}
 
 export function ImportPlanPage() {
   const { has } = useMyPermissions()
   const { data: departments } = useDepartments()
   const { data: profiles } = useProfiles()
-  const [files, setFiles] = useState<UploadedFile[]>(FILE_SLOTS.map(f => ({ ...f })))
+  const [slots, setSlots] = useState<Slot[]>(SLOTS.map((s) => ({ ...s })))
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
   const [articles, setArticles] = useState<Article[]>([])
-  const [calculated, setCalculated] = useState<{title:string; buyer:string; po:string; quantity:number; department_id:string; planned_start:string|null; planned_end:string|null; priority:number}[]>([])
-  const [result, setResult] = useState<{created:number; failed:string[]}|null>(null)
+  const [taskCount, setTaskCount] = useState<number | null>(null)
+  const [calculated, setCalculated] = useState<Calc[]>([])
+  const [result, setResult] = useState<{ created: number; updated: number; failed: string[] } | null>(null)
 
   const canManage = has('tasks.create')
 
-  function onFileChange(index: number, e: React.ChangeEvent<HTMLInputElement>) {
-    const file = e.target.files?.[0] ?? null
-    setFiles(prev => {
-      const next = [...prev]
-      next[index] = { ...next[index], file, error: null, data: null }
-      return next
-    })
-    e.target.value = ''
+  function patch(index: number, next: Partial<Slot>) {
+    setSlots((prev) => prev.map((s, i) => (i === index ? { ...s, ...next } : s)))
   }
 
-  function clearFile(index: number) {
-    setFiles(prev => {
-      const next = [...prev]
-      next[index] = { ...next[index], file: null, data: null, error: null }
-      return next
-    })
+  const live = useLiveUpdate()
+  const statuses = (live.statuses ?? EMPTY_STATUS) as Record<SourceRole, SourceStatus>
+  const engineArticles = live.data
+
+  useEffect(() => {
+    let alive = true
+    listAssignments().then((rows) => { if (alive) setTaskCount(rows.filter((r) => r.status === 'draft').length) }).catch(() => { if (alive) setTaskCount(null) })
+    return () => { alive = false }
+  }, [live.data?.as_of])
+
+  async function onUpload(index: number, e: React.ChangeEvent<HTMLInputElement>) {
+    const file = e.target.files?.[0]
+    e.target.value = ''
+    if (!file) return
+    patch(index, { file, busy: true, error: null })
+    try {
+      await uploadSource(slots[index].role, file)
+      await live.refresh()
+      patch(index, { busy: false, error: null })
+    } catch (err) {
+      patch(index, { busy: false, error: err instanceof Error ? err.message : 'Upload failed' })
+    }
   }
+
+  async function onLink(index: number) {
+    const slot = slots[index]
+    patch(index, { busy: true, error: null })
+    try {
+      if (slot.mode === 'drive') await setDriveLink(slot.role, slot.link)
+      else await setOneDriveLink(slot.role, slot.link)
+      await live.refresh()
+      patch(index, { busy: false, error: null })
+    } catch (err) {
+      patch(index, { busy: false, error: err instanceof Error ? err.message : 'Link failed' })
+    }
+  }
+
+  async function onRefreshAll() {
+    setBusy(true)
+    setError('')
+    try {
+      await live.manualRefresh()
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Refresh failed')
+    } finally {
+      setBusy(false)
+    }
+  }
+
 
   async function processFiles() {
     setError('')
@@ -65,67 +133,30 @@ export function ImportPlanPage() {
     setArticles([])
     setCalculated([])
     setResult(null)
-
     try {
-      const meeting = files.find(f => f.key === 'meeting')
-      const plan = files.find(f => f.key === 'plan')
-
-      if (!meeting?.file) throw new Error('Meeting file is required')
-
-      // 1. Parse meeting file → articles with warehouse data
-      const parsed = await readProduction(meeting.file, plan?.file ?? undefined)
+      const meetingSlot = slots.find((slot) => slot.role === 'meeting')
+      if (!meetingSlot?.file) throw new Error('Select the meeting file first.')
+      const parsed = await readProduction(meetingSlot.file)
       setArticles(parsed.lines)
-
-      // 2. Parse factory plan → plan lines with dates
-      let planParsed: PlanLine[] = []
-      if (plan?.file && isPlanFile(plan.file)) {
-        const sheets = await readPlanFile(plan.file)
-        const parsedPlan = parseWorkbook(sheets, { today: new Date() })
-        planParsed = parsedPlan.lines
-      }
-
-      // 3. Parse trims file → trim requirements per article
-      // (Trims data is matched per-article in the production detail view)
-
-      // 4. Parse release file → additional production data
-      // (Release data is applied via the trip release flow)
-
-      // 4. Calculate tasks from articles + plan lines
-      const deptByName = new Map((departments ?? []).map(d => [d.name.toLowerCase(), d.id]))
-      const planByPo = new Map<string, PlanLine[]>()
-      for (const pl of planParsed) {
-        const key = `${pl.buyer}|${pl.order}`.toUpperCase()
-        const arr = planByPo.get(key) ?? []
-        arr.push(pl)
-        planByPo.set(key, arr)
-      }
-
-      const today = localDay()
-      const calc = parsed.lines.map(article => {
-        const planKey = `${article.buyer}|${article.po}`.toUpperCase()
-        const candidates = planByPo.get(planKey) ?? []
-        const bestPlan = candidates[0]
-        const deptId = deptByName.get('cutting') ?? (departments?.[0]?.id ?? '')
-        const quantity = article.ordered ?? 0
-        const planned_start = bestPlan?.plannedStart ?? today
-        const planned_end = bestPlan?.plannedEnd ?? article.ex ?? null
-        const priority = bestPlan ? bestPlan.priority : 3
-
-        return {
-          title: `${article.po} · ${article.designNo} ${article.design} · ${article.process}`,
-          buyer: article.buyer,
-          po: article.po,
-          quantity,
-          department_id: deptId,
-          planned_start,
-          planned_end,
-          priority,
-        }
-      })
-
-      setCalculated(calc)
+      const dept = departments?.[0]
+      if (!dept) throw new Error('No department found. Create a department before importing.')
+      const planner = profiles?.[0]?.id
+      if (!planner) throw new Error('No planner profile found.')
+      const rows: Calc[] = parsed.lines.map((a) => ({
+        title: [a.po, a.designNo, a.design, a.article].filter(Boolean).join(' / '),
+        buyer: a.buyer ?? '',
+        po: a.po ?? '',
+        quantity: Math.max(1, Math.round(a.ordered || 0)),
+        department_id: dept.id,
+        planned_start: localDay(),
+        planned_end: a.ex,
+        priority: 3,
+        identity: identityKey(a),
+        article: a,
+      }))
+      setCalculated(rows)
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Processing failed')
+      setError(err instanceof Error ? err.message : 'Failed to read file')
     } finally {
       setBusy(false)
     }
@@ -136,69 +167,77 @@ export function ImportPlanPage() {
     setBusy(true)
     setError('')
     setResult(null)
-
     try {
       const me = profiles?.[0]
       if (!me) throw new Error('No user profile found')
 
-      // Create production lines from articles + save as tasks
-      let created = 0
-      const failed: string[] = []
+      const keys = [...new Set(calculated.map((c) => c.identity))]
+      const existing = new Map<string, { id: string; version: number; identity_key: string | null }>()
+      for (let i = 0; i < keys.length; i += 200) {
+        const chunk = keys.slice(i, i + 200)
+        const { data, error: qErr } = await supabase
+          .from('production_lines')
+          .select('id, version, identity_key')
+          .in('identity_key', chunk)
+        if (qErr) throw qErr
+        for (const row of data ?? []) existing.set(String(row.identity_key), row as { id: string; version: number; identity_key: string | null })
+      }
 
+      let created = 0
+      let updated = 0
+      const failed: string[] = []
       for (const c of calculated) {
         try {
-          // Create production line via production_apply RPC
-          const { error: rpcError, data: lineId } = await supabase.rpc('production_apply', {
-            cmd: {
-              request: crypto.randomUUID(),
-              op: 'import',
-              identity: JSON.stringify([c.po, c.buyer]),
-              data: {
-                buyer: c.buyer,
-                po: c.po,
-                identity_key: JSON.stringify([c.po, c.buyer]),
-                ordered: c.quantity,
-                pp: c.planned_start,
-                ex: c.planned_end,
-                designNo: '',
-                design: '',
-                article: '',
-                product: '',
-                size: '',
-                colour: '',
-                process: '',
-              },
-              version: 1,
-            },
-          })
+          const ex = existing.get(c.identity)
+          const data = {
+            buyer: c.buyer,
+            po: c.po,
+            identity_key: c.identity,
+            ordered: c.quantity,
+            pp: c.planned_start,
+            ex: c.planned_end,
+            designNo: c.article.designNo,
+            design: c.article.design,
+            article: c.article.article,
+            product: c.article.product,
+            size: c.article.size,
+            colour: c.article.colour,
+            process: c.article.process,
+          }
+          const cmd = ex
+            ? { request: crypto.randomUUID(), op: 'update', line: ex.id, version: ex.version, note: 'reimport from meeting file', data, identity: c.identity }
+            : { request: crypto.randomUUID(), op: 'import', identity: c.identity, data, version: 1 }
+
+          const { error: rpcError, data: lineId } = await supabase.rpc('production_apply', { cmd })
           if (rpcError) {
             failed.push(`${c.po}: ${rpcError.message}`)
             continue
           }
-
-          // Create task linked to production line
-          const { error: taskError } = await supabase.from('tasks').insert({
-            title: c.title,
-            style_ref: c.po,
-            quantity: c.quantity,
-            department_id: c.department_id,
-            created_by: me.id,
-            priority: c.priority,
-            planned_start: c.planned_start,
-            planned_end: c.planned_end,
-            production_line_id: lineId,
-          })
-          if (taskError) {
-            failed.push(`${c.po}: ${taskError.message}`)
-            continue
+          if (ex) {
+            updated++
+          } else {
+            const { error: taskError } = await supabase.from('tasks').insert({
+              title: c.title,
+              style_ref: c.po,
+              quantity: c.quantity,
+              department_id: c.department_id,
+              created_by: me.id,
+              priority: c.priority,
+              planned_start: c.planned_start,
+              planned_end: c.planned_end,
+              production_line_id: lineId,
+            })
+            if (taskError) {
+              failed.push(`${c.po}: ${taskError.message}`)
+              continue
+            }
+            created++
           }
-          created++
         } catch (err) {
           failed.push(`${c.po}: ${err instanceof Error ? err.message : 'Unknown error'}`)
         }
       }
-
-      setResult({ created, failed })
+      setResult({ created, updated, failed })
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Save failed')
     } finally {
@@ -206,12 +245,12 @@ export function ImportPlanPage() {
     }
   }
 
-  const readyCount = files.filter(f => f.file).length
+  const readyCount = Object.values(statuses).filter((s) => s.has_document).length
 
   if (!canManage) {
     return (
       <div className="mx-auto max-w-xl">
-        <PageHeader icon="layers" eyebrow="Planning" title="Import Plan (4-File)" description="You do not have the “Create task” right." />
+        <PageHeader icon="layers" eyebrow="Planning" title="Import Plan (4-File)" description="You do not have the �Create task� right." />
         <Link to="/" className="btn btn-ghost">
           <Icon name="chevronLeft" size={14} /> Back to dashboard
         </Link>
@@ -219,183 +258,235 @@ export function ImportPlanPage() {
     )
   }
 
+  const tabs: Array<Slot['mode']> = ['upload', 'drive', 'onedrive']
+  const tabLabel = { upload: 'Upload', drive: 'Drive', onedrive: 'OneDrive' } as const
+
   return (
-    <div className="space-y-6">
+    <div className="animate-fade-in mx-auto max-w-5xl space-y-5">
       <PageHeader
         icon="layers"
         eyebrow="Planning"
-        title="Import Plan — 4 File Upload"
-        description="Upload Meeting File, Factory Plan, Trims File and Release File. After all four are uploaded, tasks are calculated from PO/design identity and ready to create."
+        title="Import Plan (4-File)"
+        description="Connect the meeting, BOM, trims master, and factory plan sources. Refresh checks all linked sources and rebuilds the article view."
         actions={
-          <Link to="/" className="btn btn-ghost btn-sm">
-            <Icon name="chevronLeft" size={13} /> Dashboard
-          </Link>
+          <button className="btn btn-secondary gap-2" onClick={() => void onRefreshAll()} disabled={busy}>
+            <Icon name="refresh" size={16} className={busy ? 'animate-spin' : ''} />
+            Refresh all
+          </button>
         }
       />
 
-      {/* 1. File uploads */}
-      <section className="card animate-enter">
-        <div className="flex items-center gap-2 border-b border-divider px-4 py-3">
-          <span className="grid h-5 w-5 place-items-center rounded-lg bg-stone-900 text-[10px] font-bold text-white">1</span>
-          <h2 className="text-sm font-semibold text-stone-900">Upload four files</h2>
-          <span className={`ml-auto text-[11px] ${readyCount === 4 ? 'text-emerald-600 font-semibold' : 'text-stone-400'}`}>
-            {readyCount} of 4 uploaded
-          </span>
-        </div>
-        <div className="p-4 grid grid-cols-1 gap-3 sm:grid-cols-2 md:grid-cols-4">
-          {files.map((slot, i) => {
-            const hasFile = !!slot.file
-            return (
-              <div key={slot.key} className="flex flex-col gap-2">
-                <label className="text-xs font-medium text-stone-600 uppercase tracking-wider">{slot.label}</label>
-                <div className={`relative group flex items-center gap-2 rounded-xl border border-stone-200 bg-stone-50/50 transition-colors hover:border-stone-400 hover:bg-stone-100 ${hasFile ? 'border-emerald-500 bg-emerald-50' : ''}`}>
-                  <input
-                    type="file"
-                    accept={slot.accept}
-                    onChange={e => onFileChange(i, e)}
-                    className="sr-only"
-                  />
-                  <button
-                    type="button"
-                    onClick={() => {
-                      const input = document.createElement('input')
-                      input.type = 'file'
-                      input.accept = slot.accept
-                      input.onchange = (e: Event) => onFileChange(i, e as unknown as React.ChangeEvent<HTMLInputElement>)
-                      input.click()
-                    }}
-                    className="flex-1 text-left text-sm text-stone-700 hover:underline"
-                  >
-                    {slot.file?.name ?? `Choose ${slot.label.toLowerCase()}`}
-                  </button>
-                  {hasFile && (
-                    <button
-                      type="button"
-                      onClick={() => clearFile(i)}
-                      className="text-emerald-600 hover:text-emerald-800 text-xs"
-                      title="Remove"
-                    >
-                      <Icon name="x" size={12} />
-                    </button>
-                  )}
-                  <span className="text-[10px] ${hasFile ? 'text-emerald-600' : 'text-stone-400'}">
-                    {slot.accept}
+      <div className="grid gap-4 md:grid-cols-2">
+        {slots.map((slot, index) => {
+          const st = statuses[slot.role]
+          return (
+            <section key={slot.role} className="card p-5">
+              <div className="mb-4 flex items-start justify-between gap-3">
+                <div>
+                  <p className="text-sm font-semibold text-stone-900">{slot.label}</p>
+                  <p className="mt-0.5 text-xs text-stone-500">
+                    {st.source_kind ? `Source: ${st.source_kind}` : 'No source connected'}
+                    {st.last_synced ? ` | synced ${new Date(st.last_synced).toLocaleString()}` : ''}
+                    {live.staleSources.includes(slot.role) ? ' | stale' : ''}
+                  </p>
+                </div>
+                <div className="flex items-center gap-2">
+                  <StaleChip lastSynced={st.last_synced} hasDocument={st.has_document} stale={live.staleSources.includes(slot.role)} error={st.last_error} />
+                  <span className={`inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-[11px] font-medium ${st.has_document ? 'bg-emerald-50 text-emerald-700' : 'bg-stone-100 text-stone-500'}`}>
+                    <span className={`h-1.5 w-1.5 rounded-full ${st.has_document ? 'bg-emerald-500' : 'bg-stone-300'}`} />
+                    {st.has_document ? 'Ready' : 'Missing'}
                   </span>
                 </div>
-                {slot.error && <p className="text-[10px] text-emerald-600">{slot.error}</p>}
               </div>
-            )
-          })}
-        </div>
-        {error && (
-          <p className="mt-3 flex items-start gap-1.5 rounded-xl bg-rose-50 px-3 py-2 text-sm text-rose-700">
-            <Icon name="alert" size={14} className="mt-0.5 shrink-0" /> {error}
-          </p>
-        )}
-        <div className="p-3 border-t border-divider">
-          <button
-            type="button"
-            onClick={processFiles}
-            disabled={busy || readyCount !== 4}
-            className={`btn w-full ${busy || readyCount !== 4 ? 'opacity-50 pointer-events-none' : 'btn-primary'}`}
-          >
-            {busy ? 'Calculating…' : readyCount === 4 ? 'Calculate tasks from 4 files' : 'Upload all 4 files first'}
-          </button>
-        </div>
-      </section>
 
-      {/* 2. Calculation preview */}
-      {calculated.length > 0 && (
-        <>
-          <section className="card animate-enter">
-            <div className="flex items-center justify-between border-b border-divider px-4 py-3">
-              <span className="grid h-5 w-5 place-items-center rounded-lg bg-stone-900 text-[10px] font-bold text-white">2</span>
-              <h2 className="text-sm font-semibold text-stone-900">Calculated tasks</h2>
-              <span className="text-[11px] text-stone-400">{calculated.length} tasks from {articles.length} articles</span>
-            </div>
-            <div className="overflow-x-auto p-4">
-              <table className="w-full whitespace-nowrap text-sm">
-                <thead className="bg-stone-100 text-xs text-stone-600">
-                  <tr>
-                    {['PO / design','Buyer','Qty','Dept','Start','End','P'].map((h, i) => <th key={i} className="px-3 py-3 first:text-left">{h}</th>)}
-                  </tr>
-                </thead>
-                <tbody className="divide-y divide-stone-100 bg-stone-50">
-                  {calculated.map(c => {
-                    const dept = departments?.find(d => d.id === c.department_id)
-                    const priorityClass = c.priority === 1 ? 'bg-rose-100 text-rose-700' :
-                      c.priority === 2 ? 'bg-amber-100 text-amber-700' :
-                      c.priority === 3 ? 'bg-brand-100 text-brand-700' :
-                      'bg-stone-100 text-stone-700'
-                    return (
-                      <tr key={c.po} className="hover:bg-stone-100 transition-colors">
-                        <td className="px-3 py-2 text-left font-medium">{c.po} · {c.buyer}</td>
-                        <td className="px-3 py-2 text-xs text-stone-600">{c.buyer}</td>
-                        <td className="px-3 py-2 tabular-nums">{c.quantity.toLocaleString('en-IN')}</td>
-                        <td className="px-3 py-2 text-xs">{dept?.name ?? '—'}</td>
-                        <td className="px-3 py-2 text-xs text-stone-600">{c.planned_start ?? '—'}</td>
-                        <td className="px-3 py-2 text-xs text-stone-600">{c.planned_end ?? '—'}</td>
-                        <td className="px-3 py-2">
-                          <span className={`inline-block rounded px-1.5 py-0.5 text-[10px] font-semibold ${priorityClass}`}>P{c.priority}</span>
-                        </td>
-                      </tr>
-                    )
-                  })}
-                </tbody>
-              </table>
-              {calculated.length > 0 && (
-                <div className="mt-4 text-sm text-stone-500">
-                  <p>Priority levels: <span className="text-rose-600 font-semibold">P1 = Urgent</span>, <span className="text-amber-600 font-semibold">P2 = High</span>, <span className="text-brand-600 font-semibold">P3 = Normal</span></p>
+              <div className="mb-4 flex gap-1 rounded-xl bg-stone-100 p-1">
+                {tabs.map((mode) => (
+                  <button
+                    key={mode}
+                    type="button"
+                    onClick={() => patch(index, { mode, error: null })}
+                    className={`flex-1 rounded-lg px-3 py-2 text-xs font-medium transition ${slot.mode === mode ? 'bg-white text-stone-900 shadow-sm' : 'text-stone-500 hover:text-stone-800'}`}
+                  >
+                    {tabLabel[mode]}
+                  </button>
+                ))}
+              </div>
+
+              {slot.mode === 'upload' ? (
+                <label className="flex cursor-pointer items-center justify-between gap-3 rounded-xl border border-dashed border-stone-200 px-4 py-3 transition hover:border-stone-300 hover:bg-stone-50">
+                  <div className="min-w-0">
+                    <p className="truncate text-sm text-stone-700">{slot.file?.name ?? st.original_name ?? 'Choose file'}</p>
+                    <p className="mt-0.5 text-xs text-stone-400">{slot.accept.replaceAll('.', '').toUpperCase()}</p>
+                  </div>
+                  <span className="btn btn-secondary btn-sm shrink-0">{slot.busy ? 'Uploading�' : 'Upload'}</span>
+                  <input type="file" accept={slot.accept} className="hidden" onChange={(e) => void onUpload(index, e)} disabled={slot.busy} />
+                </label>
+              ) : (
+                <div className="space-y-2">
+                  <label className="block text-xs font-medium text-stone-600">{slot.mode === 'drive' ? 'Google Drive link' : 'OneDrive link or folder'}</label>
+                  <div className="flex gap-2">
+                    <input
+                      className="input"
+                      value={slot.link}
+                      onChange={(e) => patch(index, { link: e.target.value })}
+                      placeholder={slot.mode === 'drive' ? 'https://drive.google.com/...' : 'https://1drv.ms/...'}
+                    />
+                    <button type="button" className="btn btn-secondary shrink-0" disabled={slot.busy || !slot.link.trim()} onClick={() => void onLink(index)}>
+                      {slot.busy ? 'Saving�' : 'Connect'}
+                    </button>
+                  </div>
                 </div>
               )}
-            </div>
-          </section>
 
-          {/* 3. Create */}
-          <section className="card animate-enter sticky bottom-4 z-20 flex flex-wrap items-center gap-3 px-4 py-3 shadow-lift">
-            <span className="grid h-5 w-5 place-items-center rounded-lg bg-stone-900 text-[10px] font-bold text-white">3</span>
-            <div className="min-w-0">
-              <p className="text-sm font-semibold text-stone-900">Create {calculated.length} task{calculated.length === 1 ? '' : 's'}</p>
-              <p className="text-[11px] text-stone-500">
-                Production lines and tasks will be created from the calculated data above.
-              </p>
-            </div>
-            <button
-              type="button"
-              onClick={saveAll}
-              disabled={busy || calculated.length === 0}
-              className={`btn w-auto ${busy || calculated.length === 0 ? 'opacity-50 pointer-events-none' : 'btn-primary'}`}
-            >
-              {busy ? 'Creating…' : 'Create tasks'}
-            </button>
-          </section>
-
-          {result && (
-            <div
-              className={`animate-pop rounded-xl border px-4 py-3 text-sm ${
-                result.failed.length === 0
-                  ? 'border-emerald-200 bg-emerald-50 text-emerald-800'
-                  : 'border-amber-200 bg-amber-50 text-amber-900'
-              }`}
-              role="status"
-            >
-              <p className="flex items-center gap-1.5 font-medium">
-                <Icon name={result.failed.length === 0 ? 'checkCircle' : 'alert'} size={15} />
-                Created {result.created} task{result.created === 1 ? '' : 's'}
-                {result.failed.length > 0 && `, ${result.failed.length} failed`}.
-              </p>
-              {result.failed.length > 0 && (
-                <ul className="mt-1.5 list-disc space-y-0.5 pl-5 text-xs">
-                  {result.failed.slice(0, 8).map((f, i) => (
-                    <li key={i}>{f}</li>
-                  ))}
-                  {result.failed.length > 8 && <li>…and {result.failed.length - 8} more.</li>}
-                </ul>
+              {(slot.error || st.last_error) && (
+                <p className="mt-3 rounded-lg bg-rose-50 px-3 py-2 text-xs text-rose-700" role="alert">{slot.error ?? st.last_error}</p>
               )}
+              {st.location && <p className="mt-3 truncate text-[11px] text-stone-400">Location: {st.location}</p>}
+            </section>
+          )
+        })}
+      </div>
+
+      <LiveBanner state={live.state} staleUpstream={live.staleUpstream} retryCount={live.retryCount} paused={live.paused}
+        onRefresh={() => { void live.manualRefresh() }} intervalMs={live.intervalMs} onIntervalChange={live.setIntervalMs} />
+
+      <div className="flex flex-wrap items-center gap-3">
+        <button className="btn btn-primary gap-2" onClick={() => void processFiles()} disabled={busy || !slots.find((s) => s.role === 'meeting')?.file}>
+          <Icon name={busy ? 'refresh' : 'sparkle'} size={16} className={busy ? 'animate-spin' : ''} />
+          {busy ? 'Processing�' : 'Parse meeting file'}
+        </button>
+        <p className="text-xs text-stone-500">{readyCount}/4 sources connected{articles.length ? ` | ${articles.length} meeting rows parsed` : ''}</p>
+      </div>
+
+      {error && <p className="rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 text-sm text-rose-700" role="alert">{error}</p>}
+
+      {engineArticles && (
+        <section className="card p-5">
+          <div className="flex items-start justify-between gap-4">
+            <div>
+              <p className="text-sm font-semibold text-stone-900">Engine articles</p>
+              <p className="mt-1 text-xs text-stone-500">Live view from the trims engine after refresh.</p>
             </div>
+            <span className="rounded-full bg-stone-100 px-2.5 py-1 text-[11px] font-medium text-stone-600">{engineArticles.articles.length} rows</span>
+          </div>
+          <div className="mt-4 grid gap-3 sm:grid-cols-4">
+            <div className="rounded-xl bg-stone-50 p-3"><p className="text-[11px] uppercase tracking-wide text-stone-400">BOM missing</p><p className="mt-1 text-lg font-semibold text-stone-900">{engineArticles.articles.filter((a) => a.bom_match === 'missing').length}</p></div>
+            <div className="rounded-xl bg-stone-50 p-3"><p className="text-[11px] uppercase tracking-wide text-stone-400">BOM ambiguous</p><p className="mt-1 text-lg font-semibold text-stone-900">{engineArticles.articles.filter((a) => a.bom_match === 'ambiguous').length}</p></div>
+            <div className="rounded-xl bg-stone-50 p-3"><p className="text-[11px] uppercase tracking-wide text-stone-400">Master missing</p><p className="mt-1 text-lg font-semibold text-stone-900">{engineArticles.articles.filter((a) => a.master_match === 'missing').length}</p></div>
+            <div className="rounded-xl bg-stone-50 p-3"><p className="text-[11px] uppercase tracking-wide text-stone-400">Warnings</p><p className="mt-1 text-lg font-semibold text-stone-900">{engineArticles.articles.reduce((n, a) => n + a.warnings.length, 0)}</p></div>
+          </div>
+          <div className="mt-3 grid gap-2 sm:grid-cols-2">
+            <div className="flex items-center justify-between rounded-xl border border-stone-200 bg-stone-50 px-3 py-2 text-sm">
+              <span className="text-stone-600">WH discrepancies: <span className="font-semibold text-stone-900">{engineArticles.articles.filter((a) => a.discrepancy && a.discrepancy.kind !== 'ok').length}</span></span>
+              <Link to="/warehouse" className="font-medium text-stone-900 underline underline-offset-4">View reconciliation</Link>
+            </div>
+            <div className="flex items-center justify-between rounded-xl border border-stone-200 bg-stone-50 px-3 py-2 text-sm">
+              <span className="text-stone-600">Cutting / Sewing started: <span className="font-semibold text-stone-900">{engineArticles.articles.filter((a) => (a.cutting ?? 0) > 0).length}</span> / <span className="font-semibold text-stone-900">{engineArticles.articles.filter((a) => (a.sewing ?? 0) > 0).length}</span></span>
+              <Link to="/stages" className="font-medium text-stone-900 underline underline-offset-4">View stages</Link>
+            </div>
+
+            <div className="flex items-center justify-between rounded-xl border border-stone-200 bg-stone-50 px-3 py-2 text-sm">
+              <span className="text-stone-600">Packed &gt; 0: <span className="font-semibold text-stone-900">{engineArticles.articles.filter((a) => (a.packed ?? 0) > 0).length}</span></span>
+              <Link to="/packing" className="font-medium text-stone-900 underline underline-offset-4">View packing</Link>
+            </div>
+
+            <div className="flex items-center justify-between rounded-xl border border-stone-200 bg-stone-50 px-3 py-2 text-sm">
+              <span className="text-stone-600">Ageing 31+ / ex-factory overdue: <span className="font-semibold text-stone-900">{engineArticles.articles.filter((a) => a.ageing?.bucket === '31+').length}</span> / <span className="font-semibold text-stone-900">{engineArticles.articles.filter((a) => a.ageing?.ex_overdue).length}</span></span>
+              <Link to="/ageing" className="font-medium text-stone-900 underline underline-offset-4">View ageing</Link>
+            </div>
+
+            <div className="flex items-center justify-between rounded-xl border border-stone-200 bg-stone-50 px-3 py-2 text-sm">
+              <span className="text-stone-600">Draft assignments: <span className="font-semibold text-stone-900">{taskCount ?? '-'}</span></span>
+              <Link to="/tasks" className="font-medium text-stone-900 underline underline-offset-4">View tasks</Link>
+            </div>
+
+            <div className="flex items-center justify-between rounded-xl border border-stone-200 bg-stone-50 px-3 py-2 text-sm">
+              <span className="text-stone-600">Report snapshot ready</span>
+              <Link to="/reports" className="font-medium text-stone-900 underline underline-offset-4">View report</Link>
+            </div>
+            <div className="flex items-center justify-between rounded-xl border border-stone-200 bg-stone-50 px-3 py-2 text-sm">
+              <span className="text-stone-600">Packed &gt; 0: <span className="font-semibold text-stone-900">{engineArticles.articles.filter((a) => (a.packed ?? 0) > 0).length}</span></span>
+              <Link to="/packing" className="font-medium text-stone-900 underline underline-offset-4">View packing</Link>
+            </div>
+
+            <div className="flex items-center justify-between rounded-xl border border-stone-200 bg-stone-50 px-3 py-2 text-sm">
+              <span className="text-stone-600">Ageing 31+ / ex-factory overdue: <span className="font-semibold text-stone-900">{engineArticles.articles.filter((a) => a.ageing?.bucket === '31+').length}</span> / <span className="font-semibold text-stone-900">{engineArticles.articles.filter((a) => a.ageing?.ex_overdue).length}</span></span>
+              <Link to="/ageing" className="font-medium text-stone-900 underline underline-offset-4">View ageing</Link>
+            </div>
+
+            <div className="flex items-center justify-between rounded-xl border border-stone-200 bg-stone-50 px-3 py-2 text-sm">
+              <span className="text-stone-600">Draft assignments: <span className="font-semibold text-stone-900">{taskCount ?? '-'}</span></span>
+              <Link to="/tasks" className="font-medium text-stone-900 underline underline-offset-4">View tasks</Link>
+            </div>
+
+            <div className="flex items-center justify-between rounded-xl border border-stone-200 bg-stone-50 px-3 py-2 text-sm">
+              <span className="text-stone-600">Report snapshot ready</span>
+              <Link to="/reports" className="font-medium text-stone-900 underline underline-offset-4">View report</Link>
+            </div>
+            <div className="flex items-center justify-between rounded-xl border border-stone-200 bg-stone-50 px-3 py-2 text-sm sm:col-span-2">
+              <span className="text-stone-600">Trims coverage: <span className="font-semibold text-stone-900">{engineArticles.articles.filter((a) => a.coverage?.status === 'missing').length}</span> missing, <span className="font-semibold text-stone-900">{engineArticles.articles.filter((a) => a.coverage?.status === 'partial').length}</span> partial</span>
+              <Link to="/trims" className="font-medium text-stone-900 underline underline-offset-4">View trims</Link>
+            </div>
+          </div>
+        </section>
+      )}
+
+      {calculated.length > 0 && (
+        <section className="card p-5">
+          <div className="flex flex-wrap items-start justify-between gap-4">
+            <div>
+              <p className="text-sm font-semibold text-stone-900">Calculated tasks</p>
+              <p className="mt-1 text-xs text-stone-500">{calculated.length} rows ready. Existing identity keys will be updated, new ones imported.</p>
+            </div>
+            <button className="btn btn-primary gap-2" onClick={() => void saveAll()} disabled={busy}>
+              <Icon name="check" size={16} />
+              Save all
+            </button>
+          </div>
+          <div className="mt-4 overflow-auto">
+            <table className="w-full min-w-[720px] text-left text-sm">
+              <thead>
+                <tr className="border-b border-stone-200 text-xs uppercase tracking-wide text-stone-400">
+                  <th className="pb-2 pr-4 font-medium">PO</th>
+                  <th className="pb-2 pr-4 font-medium">Buyer</th>
+                  <th className="pb-2 pr-4 font-medium">Qty</th>
+                  <th className="pb-2 pr-4 font-medium">Start</th>
+                  <th className="pb-2 pr-4 font-medium">End</th>
+                  <th className="pb-2 font-medium">Identity</th>
+                </tr>
+              </thead>
+              <tbody>
+                {calculated.slice(0, 50).map((c) => (
+                  <tr key={c.identity} className="border-b border-stone-100 align-top">
+                    <td className="py-2 pr-4 font-medium text-stone-800">{c.po}</td>
+                    <td className="py-2 pr-4 text-stone-600">{c.buyer}</td>
+                    <td className="py-2 pr-4 tabular-nums text-stone-600">{c.quantity}</td>
+                    <td className="py-2 pr-4 text-stone-600">{c.planned_start ?? '�'}</td>
+                    <td className="py-2 pr-4 text-stone-600">{c.planned_end ?? '�'}</td>
+                    <td className="max-w-[320px] truncate py-2 font-mono text-[11px] text-stone-400">{c.identity}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+            {calculated.length > 50 && <p className="mt-3 text-xs text-stone-500">Showing first 50 of {calculated.length}.</p>}
+          </div>
+        </section>
+      )}
+
+      {result && (
+        <section className={`card p-5 ${result.failed.length ? 'border-amber-200 bg-amber-50/50' : 'border-emerald-200 bg-emerald-50/40'}`}>
+          <p className="text-sm font-semibold text-stone-900">Import result</p>
+          <p className="mt-1 text-sm text-stone-600">{result.created} created | {result.updated} updated | {result.failed.length} failed</p>
+          {result.failed.length > 0 && (
+            <ul className="mt-3 space-y-1 text-xs text-rose-700">
+              {result.failed.slice(0, 20).map((f, i) => <li key={i}>{f}</li>)}
+            </ul>
           )}
-        </>
+        </section>
       )}
     </div>
   )
 }
+
+
+

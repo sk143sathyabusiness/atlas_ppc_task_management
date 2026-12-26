@@ -17,6 +17,13 @@ import { AccessPage } from './pages/AccessPage'
 import { PlanImportPage } from './pages/PlanImportPage'
 import { ImportPlanPage } from './pages/ImportPlanPage'
 import { ProductionPage } from './production/ProductionPage'
+import { WarehousePage } from './pages/WarehousePage'
+import { StagesPage } from './pages/StagesPage'
+import { TrimsPage } from './pages/TrimsPage'
+import { PackingPage } from './pages/PackingPage'
+import { AgeingPage } from './pages/AgeingPage'
+import { ReportsPage } from './pages/ReportsPage'
+import { TasksPage } from './pages/TasksPage'
 import { RevokeTasksPage } from './pages/RevokeTasksPage'
 import { AdminLayout } from './pages/admin/AdminLayout'
 import { OverviewPage } from './pages/admin/OverviewPage'
@@ -67,6 +74,13 @@ function App() {
                 <Route path="/import" element={<PlanImportPage />} />
                 <Route path="/import-plan" element={<ImportPlanPage />} />
                 <Route path="/production" element={<ProductionPage />} />
+                <Route path="/warehouse" element={<WarehousePage />} />
+                <Route path="/stages" element={<StagesPage />} />
+                <Route path="/trims" element={<TrimsPage />} />
+                <Route path="/packing" element={<PackingPage />} />
+                <Route path="/ageing" element={<AgeingPage />} />
+                <Route path="/reports" element={<ReportsPage />} />
+                <Route path="/tasks" element={<TasksPage />} />
                 <Route path="/revoke" element={<RevokeTasksPage />} />
                 <Route path="/admin" element={<AdminGate />}>
                   <Route index element={<AdminHome />} />

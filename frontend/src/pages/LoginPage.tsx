@@ -1,5 +1,5 @@
 import { useState, type FormEvent } from 'react'
-import { Navigate } from 'react-router-dom'
+import { Navigate, useLocation } from 'react-router-dom'
 import { useAuth } from '../hooks/useAuth'
 import { supabase } from '../lib/supabase'
 import { Icon } from '../components/icons'
@@ -20,6 +20,9 @@ const FLOW = ['Create account', 'Confirm email', 'Admin approves', 'Sign in', 'G
 type Mode = 'signin' | 'signup'
 
 export function LoginPage() {
+  const { state } = useLocation()
+  const destination = /^\/(import-plan|reports|tasks)\/?$/i.exec(state?.from ?? '')?.[0] ?? '/'
+  const redirectTo = new URL(destination, window.location.origin).href
   const { session, loading } = useAuth()
   const [mode, setMode] = useState<Mode>('signin')
   const [email, setEmail] = useState('')
@@ -30,7 +33,7 @@ export function LoginPage() {
   const [activeRole, setActiveRole] = useState<UserRole>('ppc')
 
   if (loading) return null
-  if (session) return <Navigate to="/" replace />
+  if (session) return <Navigate to={destination} replace />
 
   function switchMode(next: Mode) {
     setMode(next)
@@ -67,7 +70,7 @@ export function LoginPage() {
     setMessage(null)
     const { error } = await supabase.auth.signInWithOtp({
       email,
-      options: { emailRedirectTo: window.location.origin },
+      options: { emailRedirectTo: redirectTo },
     })
     if (error) setMessage({ kind: 'err', text: error.message })
     else setMessage({ kind: 'ok', text: 'Magic link sent. Check your inbox.' })
@@ -77,7 +80,7 @@ export function LoginPage() {
   async function onGoogle() {
     const { error } = await supabase.auth.signInWithOAuth({
       provider: 'google',
-      options: { redirectTo: window.location.origin },
+      options: { redirectTo },
     })
     if (error) setMessage({ kind: 'err', text: error.message })
   }

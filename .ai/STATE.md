@@ -1,5 +1,9 @@
 # STATE
 
+- **2026-12-25 PPC 1.1:** Local workbook match helpers and four regression tests passed. 60 frontend tests passed, one skipped, build passed. UI integration pending.
+
+- **2026-12-25 import routing:** Deployed Worker `61edeae5-331e-474f-ae74-a3e6c8a97730` (`index-B9KyJkuR.js`). Shared Import plan navigation now opens `/import-plan`; Factory plan only opens `/import`. Direct `/import-plan` visits retain the destination through password login. Four Playwright navigation checks passed against the live frontend with simulated Supabase auth/data. Routing changes are uncommitted. Four selections gate Calculate, but only Meeting and Factory Plan are read; BOM/Master analysis and assignment remain outstanding.
+
 - **2026-12-25 production workflow:** Deployed. User chose D: evaluate packing, goods readiness and dispatch independently. Frontend: `/production` page, workbook import preview/release, trip controls and task-detail links (Cloudflare Worker `atlas-ppc-tasks-prod` version `26cf3492-734c-474b-a9d7-4457116b0eed`, live at `https://tasks.atlasppcworkflow.dpdns.org`). Backend: migration `20261225090000_production.sql` applied to Supabase project `cbilofenjsciqtxxmhhx` (production lines/issues/allocations/steps/events/alerts/owners, scoped RLS, `production_apply` RPC, guards blocking legacy edits on linked tasks). Verified: 56 unit tests pass, `npm run build` passes, isolated PostgreSQL fixture passes, Chromium e2e import→release passes at desktop and mobile widths. Test database stopped; no data persisted. CI workflow `.github/workflows/atlas-worker.yml` prepared (main-only, schema-version gate, not activated).
 
 - **Date:** 2026-12-22

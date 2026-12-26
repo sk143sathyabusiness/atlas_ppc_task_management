@@ -6,6 +6,10 @@ const text = (v:unknown) => String(v ?? '').trim().replace(/\s+/g,' ')
 export const norm = (v:unknown) => text(v).toUpperCase()
 const key = (...fields:unknown[]) => JSON.stringify(fields.map(norm))
 
+export function identityKey(c: Pick<Article, 'buyer' | 'po' | 'designNo' | 'design' | 'article' | 'size' | 'colour' | 'process'>): string {
+  return [c.buyer, c.po, c.designNo, c.design, c.article, c.size, c.colour, c.process].map(norm).join('|')
+}
+
 function asDate(value:unknown) {
   if (value instanceof Date && Number.isFinite(+value)) {
     return [value.getFullYear(),String(value.getMonth()+1).padStart(2,'0'),String(value.getDate()).padStart(2,'0')].join('-')
