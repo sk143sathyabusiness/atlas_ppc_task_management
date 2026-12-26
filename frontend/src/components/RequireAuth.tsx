@@ -1,4 +1,4 @@
-import { Navigate, Outlet } from 'react-router-dom'
+import { Navigate, Outlet, useLocation } from 'react-router-dom'
 import { useAuth } from '../hooks/useAuth'
 import { useProfile } from '../hooks/useProfile'
 import { PendingApproval } from './PendingApproval'
@@ -18,11 +18,12 @@ function GateSpinner() {
 }
 
 export function RequireAuth() {
+  const { pathname } = useLocation()
   const { session, loading } = useAuth()
   const { data: profile, isLoading } = useProfile()
 
   if (loading) return <GateSpinner />
-  if (!session) return <Navigate to="/login" replace />
+  if (!session) return <Navigate to="/login" state={{ from: pathname }} replace />
   if (isLoading) return <GateSpinner />
   if (profile && profile.status !== 'approved') return <PendingApproval />
   return <Outlet />

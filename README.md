@@ -4,6 +4,18 @@ Production task management for PPC and factory departments: assign quantity-base
 
 See [OVERVIEW.md](OVERVIEW.md) for the product summary.
 
+
+## PPC phases (local)
+
+Routes: `/import-plan` (4-file import), `/warehouse`, `/stages`, `/trims`, `/packing`, `/ageing`, `/tasks`, `/reports`.
+
+Frontend env (`frontend/.env`): `VITE_SUPABASE_URL`, `VITE_SUPABASE_ANON_KEY`, `VITE_ENGINE_API_URL` (Trims engine, e.g. `http://localhost:8000`), optional `VITE_ENGINE_API_KEY`.
+
+Backend (Trims engine): run from `Trims_automation/backend` with `python -m pytest -q` and `uvicorn app.main:app --reload`. Engine auth headers: `X-Atlas-User` (required), optional `X-Atlas-Key`.
+
+Supabase migrations (pending apply/verify): `backend/supabase/migrations/20261226090000_ppc_assignments.sql`, `20261226093000_ppc_notifications.sql`. Notifications are log-only when no provider is configured.
+
+Gates: backend `python -m pytest -q`; frontend `npm test` and `npm run build`.
 ## Stack
 
 - Frontend: Vite + React + TypeScript, Tailwind CSS v4, React Router, TanStack Query, Recharts
