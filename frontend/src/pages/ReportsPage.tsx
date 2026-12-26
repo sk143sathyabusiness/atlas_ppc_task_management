@@ -11,6 +11,7 @@ import { buildReport, reportRows, toCsv, REPORT_COLUMNS } from '../production/re
 import type { EngineArticle } from '../production/engineClient'
 import { MonthWeekBoard, type WeekFilter } from '../components/MonthWeekBoard'
 import { PoTrackerBoard } from '../components/PoTrackerBoard'
+import { articleEtas, poEtas } from '../production/tracker'
 import { articleWeekStart, poKeyOf, weekLabel, type MonthWeekBasis } from '../production/monthWeek'
 
 function issues(a: EngineArticle) {
@@ -48,6 +49,7 @@ export function ReportsPage() {
   const [weekFilter, setWeekFilter] = useState<WeekFilter | null>(null)
   const [poFilter, setPoFilter] = useState<string | null>(null)
   const report = useMemo(() => buildReport(articles, tasks.filter(t => desk.articleMap.has(t.article_id))), [articles, tasks, desk.articleMap])
+  const etas = useMemo(() => ({ byPo: poEtas(articles, tasks), byArticle: articleEtas(tasks) }), [articles, tasks])
   const lines = useMemo(() => articles.map(a => ({ article:a, flags:issues(a), age:ageingFromArticle(a) })), [articles])
   const visible = lines.filter(({article, flags, age}) => {
     if (!matchesArticle(article, search)) return false
@@ -134,7 +136,7 @@ export function ReportsPage() {
           </p>}
         </section>
         <section className="card p-4" aria-label="PO tracker">
-          <PoTrackerBoard articles={articles} initialPo={poFilter} limit={8} />
+          <PoTrackerBoard articles={articles} initialPo={poFilter} limit={8} etas={etas} />
         </section>
         <section className="card overflow-hidden" aria-label="Article report">
           <div className="flex flex-col gap-3 border-b border-stone-200 p-4 md:flex-row md:items-center">

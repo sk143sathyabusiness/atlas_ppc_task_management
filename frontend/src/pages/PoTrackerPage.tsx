@@ -5,7 +5,8 @@ import { PoTrackerBoard } from '../components/PoTrackerBoard'
 import { PageHeader } from '../components/ui'
 import { Icon } from '../components/icons'
 import { useLiveUpdate } from '../hooks/useLiveUpdate'
-import { TRACKER_CSV_HEADERS, trackerCsvRows, type TrackerFocus } from '../production/tracker'
+import { useTaskDesk } from '../hooks/useTaskDesk'
+import { TRACKER_CSV_HEADERS, articleEtas, poEtas, trackerCsvRows, type TrackerFocus } from '../production/tracker'
 
 const FOCI: TrackerFocus[] = ['all', 'wh', 'cutting', 'stitching', 'packing', 'ex']
 
@@ -16,7 +17,12 @@ function csvCell(value: string): string {
 
 export function PoTrackerPage() {
   const live = useLiveUpdate()
+  const desk = useTaskDesk()
   const articles = live.data?.articles ?? []
+  const etas = useMemo(() => ({
+    byPo: poEtas(articles, desk.tasks),
+    byArticle: articleEtas(desk.tasks),
+  }), [articles, desk.tasks])
   const [params] = useSearchParams()
   const focusParam = params.get('focus') as TrackerFocus | null
   const focus: TrackerFocus = focusParam && FOCI.includes(focusParam) ? focusParam : 'all'
@@ -54,7 +60,7 @@ export function PoTrackerPage() {
     {live.error && <p role="alert" className="rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 text-sm text-rose-700">{live.error}</p>}
     {!live.data && !live.error && <p className="rounded-xl border border-dashed border-stone-200 bg-stone-50 px-4 py-6 text-center text-sm text-stone-600">Loading the engine data...</p>}
     {live.data && <div className="card p-4">
-      <PoTrackerBoard articles={articles} initialFocus={focus} initialPo={po} />
+      <PoTrackerBoard articles={articles} initialFocus={focus} initialPo={po} etas={etas} />
     </div>}
   </div>
 }

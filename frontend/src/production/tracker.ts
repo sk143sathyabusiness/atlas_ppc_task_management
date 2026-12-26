@@ -1,4 +1,5 @@
 import type { EngineArticle, Tracker, TrackerState } from './engineClient'
+import type { Assignment } from './tasks'
 import { poKeyOf } from './monthWeek'
 
 export type TrackerFocus = 'all' | 'wh' | 'cutting' | 'stitching' | 'packing' | 'ex'
@@ -194,4 +195,85 @@ export function trackerCsvRows(articles: EngineArticle[]): string[][] {
 
 export function poAlertKey(row: { buyer: string; po: string }): string {
   return poKeyOf({ buyer: row.buyer, po: row.po })
+}
+
+
+export type StageEta = {
+  department: string
+  eta: string | null
+  status: 'draft' | 'released' | string
+  assignee: string | null
+}
+
+const DEPT_ORDER = ['cutting', 'sewing', 'checking', 'trims', 'packing', 'warehouse']
+
+function sortStages(list: StageEta[]): StageEta[] {
+  return list.sort((a, b) => {
+    const ai = DEPT_ORDER.indexOf(a.department)
+    const bi = DEPT_ORDER.indexOf(b.department)
+    return (ai < 0 ? 99 : ai) - (bi < 0 ? 99 : bi) || a.department.localeCompare(b.department)
+  })
+}
+
+/** Task ETAs per article: one row per department (earliest ETA wins). */
+export function articleEtas(tasks: Assignment[]): Map<string, StageEta[]> {
+  const map = new Map<string, Map<string, StageEta>>()
+  for (const t of tasks) {
+    let byDept = map.get(t.article_id)
+    if (!byDept) { byDept = new Map(); map.set(t.article_id, byDept) }
+    const prev = byDept.get(t.department)
+    const eta = t.eta ?? null
+    if (!prev) {
+      byDept.set(t.department, { department: t.department, eta, status: t.status, assignee: t.assignee_name ?? null })
+      continue
+    }
+    if (eta && (!prev.eta || eta < prev.eta)) prev.eta = eta
+    if (t.status === 'released') prev.status = t.status
+    if (t.assignee_name) prev.assignee = t.assignee_name
+  }
+  const out = new Map<string, StageEta[]>()
+  for (const [id, byDept] of map) out.set(id, sortStages([...byDept.values()]))
+  return out
+}
+
+/** Task ETAs per PO: one row per department across all articles in the PO (earliest ETA wins). */
+export function poEtas(articles: EngineArticle[], tasks: Assignment[]): Map<string, StageEta[]> {
+  const perArticle = articleEtas(tasks)
+  const byArticle = new Map(articles.map((a) => [a.id, a]))
+  const map = new Map<string, Map<string, StageEta>>()
+  for (const [articleId, stages] of perArticle) {
+    const a = byArticle.get(articleId)
+    if (!a) continue
+    const key = poKeyOf(a)
+    let byDept = map.get(key)
+    if (!byDept) { byDept = new Map(); map.set(key, byDept) }
+    for (const st of stages) {
+      const prev = byDept.get(st.department)
+      if (!prev) { byDept.set(st.department, { ...st }); continue }
+      if (st.eta && (!prev.eta || st.eta < prev.eta)) prev.eta = st.eta
+      if (st.status === 'released') prev.status = st.status
+      if (st.assignee) prev.assignee = st.assignee
+    }
+  }
+  const out = new Map<string, StageEta[]>()
+  for (const [key, byDept] of map) out.set(key, sortStages([...byDept.values()]))
+  return out
+}
+
+/** Today's date in Asia/Kolkata as YYYY-MM-DD. */
+export function istToday(): string {
+  return new Intl.DateTimeFormat('sv-SE', { timeZone: 'Asia/Kolkata' }).format()
+}
+
+/** ETA cell tone: late = red, today = amber, future = neutral, none = grey. */
+export function etaTone(eta: string | null, today = istToday()): TrackerState {
+  if (!eta) return 'unknown'
+  if (eta < today) return 'breach'
+  if (eta === today) return 'watch'
+  return 'ok'
+}
+
+export function shortEta(eta: string | null): string {
+  if (!eta) return 'No ETA'
+  return new Date(`${eta.slice(0, 10)}T00:00:00Z`).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', timeZone: 'UTC' })
 }

@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import type { EngineArticle, Tracker, TrackerCheck, TrackerState } from '../src/production/engineClient'
-import { flattenAlerts, focusState, matchesTrackerFilter, poTrackerRows, trackerCsvRows, worstState } from '../src/production/tracker'
+import { articleEtas, etaTone, flattenAlerts, focusState, matchesTrackerFilter, poEtas, poTrackerRows, shortEta, trackerCsvRows, worstState } from '../src/production/tracker'
+import type { Assignment } from '../src/production/tasks'
 
 function tracker(state: TrackerState, alerts: Tracker['alerts'] = []): Tracker {
   const check = (s: TrackerState): TrackerCheck => ({ state: s, label: s })
@@ -86,5 +87,34 @@ describe('tracker helpers', () => {
     expect(rows[0][1]).toBe('PO1')
     expect(rows[0][4]).toBe('OK')
     expect(rows[0][12]).toBe('ok')
+  })
+
+  it('collects the task ETA per department and per PO', () => {
+    const task = (id: string, article_id: string, department: string, eta: string | null, status: 'draft' | 'released' = 'released', assignee_name: string | null = 'Sam') =>
+      ({ id, article_id, department, eta, status, assignee_name, factory: '', location: '', assignee_id: null, resolution_path: 'employee' }) as Assignment
+    const tasks = [
+      task('T1', 'A1', 'cutting', '2026-12-28'),
+      task('T2', 'A1', 'cutting', '2026-12-30'),
+      task('T3', 'A1', 'packing', '2027-01-03', 'draft', 'Ravi'),
+      task('T4', 'A2', 'sewing', '2026-12-29'),
+      task('T5', 'A2', 'packing', '2027-01-02'),
+    ]
+    const rows = [article('A1', 'PO1', tracker('ok')), article('A2', 'PO1', tracker('ok')), article('A3', 'PO2', tracker('ok'))]
+    const perArticle = articleEtas(tasks)
+    expect(perArticle.get('A1')?.map((s) => `${s.department}:${s.eta}`)).toEqual(['cutting:2026-12-28', 'packing:2027-01-03'])
+    expect(perArticle.get('A1')?.[1].assignee).toBe('Ravi')
+    const perPo = poEtas(rows, tasks)
+    const po1 = perPo.get(rows[0].tracker ? poTrackerRows(rows)[0].key : '') ?? perPo.get('BUYER|PO1')
+    expect(po1?.map((s) => `${s.department}:${s.eta}`)).toEqual(['cutting:2026-12-28', 'sewing:2026-12-29', 'packing:2027-01-02'])
+    expect(perPo.has('BUYER|PO2')).toBe(false)
+  })
+
+  it('tones an ETA as late, today or planned', () => {
+    expect(etaTone('2026-12-25', '2026-12-26')).toBe('breach')
+    expect(etaTone('2026-12-26', '2026-12-26')).toBe('watch')
+    expect(etaTone('2026-12-28', '2026-12-26')).toBe('ok')
+    expect(etaTone(null, '2026-12-26')).toBe('unknown')
+    expect(shortEta('2026-12-28')).toBe('28 Dec')
+    expect(shortEta(null)).toBe('No ETA')
   })
 })
