@@ -97,6 +97,8 @@ export type PoTrackerRow = {
   packing: TrackerState
   ex: TrackerState
   ppAgeDays: number | null
+  /** Ex-factory ETA date (earliest unshipped EX in this PO). */
+  exDate: string | null
   exDays: number | null
   exOverdue: boolean
   breach: number
@@ -115,7 +117,7 @@ export function poTrackerRows(articles: EngineArticle[]): PoTrackerRow[] {
         row: {
           key, po: a.po?.trim() || 'No PO', buyer: a.buyer?.trim() || '—', articles: 0, ordered: 0, packed: 0,
           state: 'ok', wh: 'ok', fabric: 'ok', cutting: 'ok', stitching: 'ok', packing: 'ok', ex: 'ok',
-          ppAgeDays: null, exDays: null, exOverdue: false, breach: 0, watch: 0, alerts: [],
+          ppAgeDays: null, exDate: null, exDays: null, exOverdue: false, breach: 0, watch: 0, alerts: [],
         },
         states: [[], [], [], [], [], [], []],
       }
@@ -138,6 +140,8 @@ export function poTrackerRows(articles: EngineArticle[]): PoTrackerRow[] {
       row.exDays = t.checks.ex.ex_days
       row.exOverdue = true
     }
+    const exDate = (a.ex_factory ?? a.ex ?? '').slice(0, 10) || null
+    if (exDate && !t.checks.ex.shipped && (row.exDate == null || exDate < row.exDate)) row.exDate = exDate
     const pp = t.ageing.pp_days
     if (pp != null && (row.ppAgeDays == null || pp > row.ppAgeDays)) row.ppAgeDays = pp
   }

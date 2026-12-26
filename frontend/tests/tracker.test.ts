@@ -64,6 +64,7 @@ describe('tracker helpers', () => {
     expect(po1.packed).toBe(120)
     expect(po1.state).toBe('breach')
     expect(po1.cutting).toBe('watch')
+    expect(po1.exDate).toBe('2027-01-05')
     expect(po1.breach).toBe(1)
     expect(po1.alerts).toHaveLength(1)
     expect(po1.alerts[0].articleId).toBe('A2')

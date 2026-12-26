@@ -110,11 +110,12 @@ function HistoryBar({ onSynced }: { onSynced?: () => void }) {
 }
 
 function PoRow({ row, active, onPick, focus }: { row: PoTrackerRow; active: boolean; onPick: () => void; focus: TrackerFocus }) {
-  const exText = row.exOverdue && row.exDays != null ? `+${row.exDays}d late`
-    : row.ex === 'ok' ? 'Shipped'
-    : row.ex === 'info' ? 'On track'
-    : row.ex === 'watch' ? 'At risk'
-    : row.ex === 'unknown' ? 'No EX' : STATE_TONE[row.ex].label
+  const exText = row.exOverdue && row.exDays != null ? `ETA ${row.exDate ?? '—'} · +${row.exDays}d late`
+    : row.ex === 'ok' ? `ETA ${row.exDate ?? 'done'} · Shipped`
+    : row.ex === 'info' ? `ETA ${row.exDate ?? '—'}`
+    : row.ex === 'watch' ? `ETA ${row.exDate ?? '—'} · at risk`
+    : row.ex === 'unknown' ? 'No ETA (EX)'
+    : `ETA ${row.exDate ?? '—'} · ${STATE_TONE[row.ex].label}`
   const ppChip = row.ppAgeDays == null
     ? <span className="inline-flex rounded-full bg-stone-100 px-2 py-0.5 text-[11px] text-stone-600">No PP</span>
     : <span className="text-xs font-medium tabular-nums text-stone-700">{row.ppAgeDays}d</span>
@@ -167,7 +168,7 @@ function PoDetail({ articles, poKey, onClose }: { articles: EngineArticle[]; poK
         <thead>
           <tr className="bg-stone-50 text-[10px] uppercase tracking-wide text-stone-500">
             <th className="px-2 py-1.5 font-medium">Article</th>
-            <th className="px-2 py-1.5 font-medium">EX</th>
+            <th className="px-2 py-1.5 font-medium">ETA (EX)</th>
             <th className="px-2 py-1.5 font-medium">WH</th>
             <th className="px-2 py-1.5 font-medium">Fabric</th>
             <th className="px-2 py-1.5 font-medium">Cutting</th>
@@ -291,7 +292,7 @@ export function PoTrackerBoard({ articles, initialFocus = 'all', initialPo = nul
             <th className="px-2 py-2 font-medium">Cutting</th>
             <th className="px-2 py-2 font-medium">Stitching</th>
             <th className="px-2 py-2 font-medium">Packing</th>
-            <th className="px-2 py-2 font-medium">Ex-factory</th>
+            <th className="px-2 py-2 font-medium">ETA (ex-factory)</th>
             <th className="px-2 py-2 font-medium">Alerts</th>
           </tr>
         </thead>
