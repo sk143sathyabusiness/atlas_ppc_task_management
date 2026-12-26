@@ -1,6 +1,7 @@
 import { useMemo, useState } from 'react'
 import type { EngineArticle } from '../production/engineClient'
-import { monthWeekGroups, type MonthWeekBasis, type PoBucket, type TrimTone } from '../production/monthWeek'
+import { monthWeekGroups, type ExEta, type MonthWeekBasis, type PoBucket, type TrimTone } from '../production/monthWeek'
+import { istToday, STATE_TONE } from '../production/tracker'
 import { Icon } from './icons'
 
 export type WeekFilter = { basis: MonthWeekBasis; start: string | null }
@@ -40,20 +41,22 @@ function Kpi({ label, value, note, tone }: { label: string; value: number; note?
   </div>
 }
 
+export function ExEtaChip({ eta }: { eta: ExEta }) {
+  const tone = STATE_TONE[eta.ex]
+  return <span className={`inline-flex items-center gap-1.5 whitespace-nowrap rounded-full px-2 py-0.5 text-[11px] font-medium tabular-nums ${tone.chip}`}>
+    <span className={`h-1.5 w-1.5 shrink-0 rounded-full ${tone.dot}`} aria-hidden="true" />
+    {eta.exDate && <time dateTime={eta.exDate}>{eta.exDate}</time>}
+    {eta.exLabel}
+  </span>
+}
+
 function AgeingCells({ row }: { row: PoBucket }) {
   const pp = row.ppAgeDays == null
     ? <span className="inline-flex rounded-full bg-stone-100 px-2 py-0.5 text-[11px] font-medium text-stone-600">No PP</span>
     : <span className={`inline-flex rounded-full px-2 py-0.5 text-[11px] font-medium tabular-nums ${PP_TONE[row.ppBucket] ?? PP_TONE.missing_pp}`}>{row.ppAgeDays}d</span>
-  const ex = row.exOverdueDays != null
-    ? <span className="inline-flex rounded-full bg-rose-50 px-2 py-0.5 text-[11px] font-medium tabular-nums text-rose-700">+{row.exOverdueDays}d late</span>
-    : row.exDays == null
-      ? <span className="inline-flex rounded-full bg-stone-100 px-2 py-0.5 text-[11px] font-medium text-stone-600">No EX</span>
-      : row.exDays > 0
-        ? <span className="inline-flex rounded-full bg-emerald-50 px-2 py-0.5 text-[11px] font-medium text-emerald-700">Shipped</span>
-        : <span className="inline-flex rounded-full bg-sky-50 px-2 py-0.5 text-[11px] font-medium tabular-nums text-sky-700">In {-row.exDays}d</span>
   return <>
     <td className="whitespace-nowrap px-2 py-1.5">{pp}</td>
-    <td className="whitespace-nowrap px-2 py-1.5">{ex}</td>
+    <td className="whitespace-nowrap px-2 py-1.5"><ExEtaChip eta={row} /></td>
   </>
 }
 
@@ -80,7 +83,7 @@ function PoTable({ pos, activePo, onPickPo }: {
             <th className="px-2 py-1.5 text-right font-medium">Packed</th>
             <th className="px-2 py-1.5 text-right font-medium">Shipped</th>
             <th className="px-2 py-1.5 font-medium">PP age</th>
-            <th className="px-2 py-1.5 font-medium">Ex-factory</th>
+            <th className="px-2 py-1.5 font-medium">PO ETA (ex-factory)</th>
             <th className="px-2 py-1.5 font-medium">Trims</th>
           </tr>
         </thead>
@@ -138,7 +141,8 @@ export function MonthWeekBoard({ articles, basis, onBasisChange, activeWeek, onP
   activePo?: string | null
   onPickPo?: (key: string) => void
 }) {
-  const groups = useMemo(() => monthWeekGroups(articles, basis), [articles, basis])
+  const today = istToday()
+  const groups = useMemo(() => monthWeekGroups(articles, basis, today), [articles, basis, today])
   const [closed, setClosed] = useState<Set<string>>(new Set())
   const totals = useMemo(() => groups.reduce(
     (acc, m) => ({ articles: acc.articles + m.articles, ordered: acc.ordered + m.ordered, packed: acc.packed + m.packed, shipped: acc.shipped + m.shipped }),
@@ -158,7 +162,7 @@ export function MonthWeekBoard({ articles, basis, onBasisChange, activeWeek, onP
     <div className="flex flex-wrap items-end justify-between gap-3">
       <div>
         <h3 className="text-sm font-semibold tracking-tight text-stone-900">Month, week and PO</h3>
-        <p className="mt-0.5 text-xs text-stone-500">Running articles only. Weeks run Monday to Sunday. A week sits in the month of its Monday. Trims colour: green covered, amber partial, red missing, grey no BOM.</p>
+        <p className="mt-0.5 text-xs text-stone-500">Running articles only. Weeks run Monday to Sunday and count toward Monday’s month. Quantities are monthly. PO ETA shows the earliest unshipped ex-factory date across all months.</p>
       </div>
       <div role="group" aria-label="Date basis" className="relative inline-flex rounded-xl bg-stone-100 p-1 text-xs shadow-inner">
         <span

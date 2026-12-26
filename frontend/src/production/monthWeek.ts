@@ -1,11 +1,19 @@
-import type { EngineArticle } from './engineClient'
+import type { EngineArticle, TrackerState } from './engineClient'
 import { localDay } from './model'
 import { ageBucket, ageingFromArticle, type AgeBucket } from './ageing'
 
 export type MonthWeekBasis = 'pp' | 'ex'
 export type TrimTone = 'covered' | 'partial' | 'missing' | 'unknown'
 
-export type PoBucket = {
+export type ExEta = {
+  exDate: string | null
+  /** Days since the earliest unshipped EX; negative means days left. */
+  exDays: number | null
+  ex: TrackerState
+  exLabel: string
+}
+
+export type PoBucket = ExEta & {
   key: string
   po: string
   buyer: string
@@ -18,8 +26,6 @@ export type PoBucket = {
   ppBucket: AgeBucket
   /** Days past ex-factory. Null when not overdue. */
   exOverdueDays: number | null
-  /** Days since ex-factory (negative means still ahead). Null when no date. */
-  exDays: number | null
   /** Worst trims coverage tone in this PO. */
   trims: TrimTone
 }
@@ -60,10 +66,59 @@ export function trimToneOf(article: EngineArticle): TrimTone {
   return 'missing'
 }
 
+/** Workbook identifiers may be numeric even when the engine declares text. */
+export function cellText(value: unknown): string {
+  return String(value ?? '').trim()
+}
+
 /** Buyer + PO key for grouping and filtering. */
 export function poKeyOf(article: Pick<EngineArticle, 'buyer' | 'po'>): string {
-  const norm = (v: string | null | undefined) => String(v ?? '').trim().toUpperCase()
-  return `${norm(article.buyer)}|${norm(article.po)}`
+  return `${cellText(article.buyer)}|${cellText(article.po)}`.toUpperCase()
+}
+
+export function groupByPo(articles: EngineArticle[]) {
+  const groups = new Map<string, EngineArticle[]>()
+  for (const a of articles) {
+    const key = poKeyOf(a)
+    const group = groups.get(key)
+    if (group) group.push(a)
+    else groups.set(key, [a])
+  }
+  return groups
+}
+
+function isoDay(value?: string | null): string | null {
+  const day = cellText(value).slice(0, 10)
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(day)) return null
+  const date = new Date(day)
+  return Number.isFinite(date.getTime()) && date.toISOString().startsWith(day) ? day : null
+}
+
+export function exDateOf(article: EngineArticle) {
+  return isoDay(article.ex_factory) ?? isoDay(article.ex)
+}
+
+/** Never let an overshipped line offset another line or a shipped date set the countdown. */
+export function exFactoryEta(articles: EngineArticle[], today = localDay()): ExEta {
+  let exDate: string | null = null
+  let fullyShipped = articles.length > 0
+  let atRisk = false
+  for (const a of articles) {
+    const check = a.tracker?.checks?.ex
+    if (check?.shipped || a.ageing?.shipped || (a.ordered != null && a.ordered > 0 && (a.shipped ?? 0) >= a.ordered)) continue
+    fullyShipped = false
+    const date = exDateOf(a)
+    if (!date) continue
+    if (!exDate || date < exDate) exDate = date
+    if (check?.state === 'watch') atRisk = true
+  }
+  if (!exDate) return {
+    exDate, exDays: null, ex: fullyShipped ? 'ok' : 'unknown', exLabel: fullyShipped ? 'Shipped' : 'No ETA',
+  }
+  const exDays = (Date.parse(today) - Date.parse(exDate)) / 86400000
+  const ex = exDays > 0 ? 'breach' : exDays === 0 || atRisk ? 'watch' : 'info'
+  const exLabel = exDays > 0 ? `${exDays}d late` : exDays === 0 ? 'Due today' : `${-exDays}d left${atRisk ? ' · at risk' : ''}`
+  return { exDate, exDays, ex, exLabel }
 }
 
 /** Monday of a YYYY-MM-DD date. Null for a missing or bad date. */
@@ -96,7 +151,7 @@ export function weekLabel(start: string): string {
 
 /** Monday week start for an article, by the chosen date. */
 export function articleWeekStart(article: EngineArticle, basis: MonthWeekBasis): string | null {
-  return mondayOf(basis === 'pp' ? article.pp : article.ex)
+  return mondayOf(basis === 'pp' ? article.pp : exDateOf(article))
 }
 
 export function currentWeekStart(today = localDay()): string {
@@ -110,6 +165,9 @@ export function currentWeekStart(today = localDay()): string {
 export function monthWeekGroups(articles: EngineArticle[], basis: MonthWeekBasis, today = localDay()): MonthBucket[] {
   const thisWeek = mondayOf(today)
   const thisMonth = thisWeek?.slice(0, 7) ?? null
+  // Quantities belong to each month, but an order can span multiple months.
+  const etas = new Map<string, ExEta>()
+  for (const [key, items] of groupByPo(articles)) etas.set(key, exFactoryEta(items, today))
 
   type Acc = { articles: number; ordered: number; packed: number; shipped: number }
   const empty = (): Acc => ({ articles: 0, ordered: 0, packed: 0, shipped: 0 })
@@ -124,8 +182,6 @@ export function monthWeekGroups(articles: EngineArticle[], basis: MonthWeekBasis
     po: string
     buyer: string
     ppAgeDays: number | null
-    exOverdueDays: number | null
-    exDays: number | null
     trims: TrimTone
   }
   const months = new Map<string, { acc: Acc; weeks: Map<string, Acc>; pos: Map<string, PoAcc> }>()
@@ -149,18 +205,12 @@ export function monthWeekGroups(articles: EngineArticle[], basis: MonthWeekBasis
     const key = poKeyOf(a)
     let row = month.pos.get(key)
     if (!row) {
-      row = { ...empty(), po: a.po?.trim() || 'No PO', buyer: a.buyer?.trim() || '—', ppAgeDays: null, exOverdueDays: null, exDays: null, trims: 'covered' }
+      row = { ...empty(), po: cellText(a.po) || 'No PO', buyer: cellText(a.buyer) || '—', ppAgeDays: null, trims: 'covered' }
       month.pos.set(key, row)
     }
     add(row, a)
-    if (a.buyer?.trim() && row.buyer !== a.buyer.trim()) {
-      const names = new Set(row.buyer.split(', ').concat(a.buyer.trim()))
-      row.buyer = [...names].join(', ')
-    }
-    const age = ageingFromArticle(a)
+    const age = ageingFromArticle(a, today)
     if (age.days != null && (row.ppAgeDays == null || age.days > row.ppAgeDays)) row.ppAgeDays = age.days
-    if (age.exDays != null && (row.exDays == null || age.exDays < row.exDays)) row.exDays = age.exDays
-    if (age.exOverdue && age.exDays != null && (row.exOverdueDays == null || age.exDays > row.exOverdueDays)) row.exOverdueDays = age.exDays
     const tone = trimToneOf(a)
     if (trimRank[tone] > trimRank[row.trims]) row.trims = tone
   }
@@ -184,20 +234,10 @@ export function monthWeekGroups(articles: EngineArticle[], basis: MonthWeekBasis
           current: start !== null && start === thisWeek,
         }
       }),
-      pos: [...m.pos.entries()].sort(([, a], [, b]) => a.po.localeCompare(b.po, undefined, { numeric: true }) || a.buyer.localeCompare(b.buyer)).map(([key, p]) => ({
-        key,
-        po: p.po,
-        buyer: p.buyer,
-        articles: p.articles,
-        ordered: p.ordered,
-        packed: p.packed,
-        shipped: p.shipped,
-        ppAgeDays: p.ppAgeDays,
-        ppBucket: ageBucket(p.ppAgeDays),
-        exOverdueDays: p.exOverdueDays,
-        exDays: p.exDays,
-        trims: p.trims,
-      })),
+      pos: [...m.pos.entries()].sort(([, a], [, b]) => a.po.localeCompare(b.po, undefined, { numeric: true }) || a.buyer.localeCompare(b.buyer)).map(([key, p]) => {
+        const eta = etas.get(key)!
+        return { key, ...p, ...eta, ppBucket: ageBucket(p.ppAgeDays), exOverdueDays: eta.ex === 'breach' ? eta.exDays : null }
+      }),
     }
   })
 }

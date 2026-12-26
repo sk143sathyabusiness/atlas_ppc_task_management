@@ -1,9 +1,11 @@
-import { useMemo, useRef, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { Link } from 'react-router-dom'
-import type { EngineArticle, TrackerState } from '../production/engineClient'
+import type { EngineArticle, TrackerCheck, TrackerState } from '../production/engineClient'
+import { cellText, exFactoryEta } from '../production/monthWeek'
+import { ExEtaChip } from './MonthWeekBoard'
 import { downloadTrackerHistory, syncTrackerHistory, uploadTrackerHistory } from '../production/engineClient'
 import {
-  STATE_TONE, etaTone, flattenAlerts, focusState, matchesTrackerFilter, normaliseState, poTrackerRows, shortEta,
+  STATE_TONE, etaTone, istToday, focusState, matchesTrackerFilter, normaliseState, poTrackerRows, shortEta,
   type PoTrackerRow, type StageEta, type TrackerFilter, type TrackerFocus,
 } from '../production/tracker'
 import { Icon } from './icons'
@@ -124,19 +126,13 @@ function EtaChips({ stages }: { stages?: StageEta[] }) {
 }
 
 function PoRow({ row, active, onPick, focus, etas }: { row: PoTrackerRow; active: boolean; onPick: () => void; focus: TrackerFocus; etas?: StageEta[] }) {
-  const exText = row.exOverdue && row.exDays != null ? `ETA ${row.exDate ?? '—'} · +${row.exDays}d late`
-    : row.ex === 'ok' ? `ETA ${row.exDate ?? 'done'} · Shipped`
-    : row.ex === 'info' ? `ETA ${row.exDate ?? '—'}`
-    : row.ex === 'watch' ? `ETA ${row.exDate ?? '—'} · at risk`
-    : row.ex === 'unknown' ? 'No ETA (EX)'
-    : `ETA ${row.exDate ?? '—'} · ${STATE_TONE[row.ex].label}`
   const ppChip = row.ppAgeDays == null
     ? <span className="inline-flex rounded-full bg-stone-100 px-2 py-0.5 text-[11px] text-stone-600">No PP</span>
     : <span className="text-xs font-medium tabular-nums text-stone-700">{row.ppAgeDays}d</span>
   const alertCount = row.alerts.length
   return <tr className={`align-middle transition-colors ${active ? 'bg-brand-50' : 'hover:bg-stone-50'}`}>
     <td className="px-3 py-2">
-      <button type="button" aria-pressed={active} onClick={onPick} className="block text-left">
+      <button type="button" aria-haspopup="dialog" aria-expanded={active} onClick={onPick} className="block text-left">
         <span className={`flex items-center gap-1 text-xs font-semibold ${active ? 'text-brand-800' : 'text-stone-900'} underline-offset-4 hover:underline`}>
           {row.po}{active && <Icon name="check" size={12} />}
         </span>
@@ -150,27 +146,45 @@ function PoRow({ row, active, onPick, focus, etas }: { row: PoTrackerRow; active
     <td className={`px-2 py-2 ${focus === 'cutting' ? 'bg-amber-50/40' : ''}`}><StateChip state={row.cutting} text={STATE_TONE[row.cutting].label} /></td>
     <td className={`px-2 py-2 ${focus === 'stitching' ? 'bg-amber-50/40' : ''}`}><StateChip state={row.stitching} text={STATE_TONE[row.stitching].label} /></td>
     <td className={`px-2 py-2 ${focus === 'packing' ? 'bg-amber-50/40' : ''}`}><StateChip state={row.packing} text={STATE_TONE[row.packing].label} /></td>
-    <td className={`px-2 py-2 ${focus === 'ex' ? 'bg-amber-50/40' : ''}`}><StateChip state={row.ex} text={exText} /></td>
+    <td className={`px-2 py-2 ${focus === 'ex' ? 'bg-amber-50/40' : ''}`}><ExEtaChip eta={row} /></td>
     <td className="px-2 py-2"><EtaChips stages={etas} /></td>
     <td className="px-2 py-2">
       {alertCount > 0
         ? <span className="inline-flex items-center gap-1 text-[11px] font-semibold text-stone-700">
             {row.breach > 0 && <span className="rounded-full bg-rose-100 px-1.5 py-0.5 text-rose-800">{row.breach} breach</span>}
             {row.watch > 0 && <span className="rounded-full bg-amber-100 px-1.5 py-0.5 text-amber-900">{row.watch} watch</span>}
+            {alertCount > row.breach + row.watch && <span>{alertCount - row.breach - row.watch} other</span>}
           </span>
-        : <span className="text-[11px] text-emerald-700">Clear</span>}
+        : <span className="text-[11px] text-stone-600">{row.items.every(a => a.tracker?.alerts) ? 'None' : 'No data'}</span>}
     </td>
   </tr>
 }
 
-function PoDetail({ articles, poKey, onClose, etas }: { articles: EngineArticle[]; poKey: string; onClose: () => void; etas?: Map<string, StageEta[]> }) {
-  const rows = useMemo(() => articles.filter((a) => `${String(a.buyer ?? '').trim().toUpperCase()}|${String(a.po ?? '').trim().toUpperCase()}` === poKey), [articles, poKey])
-  const alerts = useMemo(() => flattenAlerts(rows), [rows])
-  return <div className="rounded-xl border border-brand-200 bg-brand-50/40 p-3">
-    <div className="mb-2 flex items-center justify-between gap-2">
-      <p className="text-xs font-semibold text-stone-900">Articles in {rows[0]?.po || 'this PO'} <span className="ml-1 font-normal text-stone-500">{rows.length}</span></p>
-      <button type="button" className="min-h-8 text-xs font-medium text-stone-600 underline underline-offset-4" onClick={onClose}>Close</button>
-    </div>
+function CheckChip({ check, prefix = '', title }: { check?: TrackerCheck; prefix?: string; title?: string }) {
+  const state = normaliseState(check?.state)
+  return <StateChip state={state} text={prefix + (check?.label || STATE_TONE[state].label)} title={title} />
+}
+
+function PoDetail({ row, today, onClose, etas }: { row: PoTrackerRow; today: string; onClose: () => void; etas?: Map<string, StageEta[]> }) {
+  const { items: rows, alerts } = row
+  const dialog = useRef<HTMLDialogElement>(null)
+  useEffect(() => {
+    const node = dialog.current!
+    const overflow = document.body.style.overflow
+    document.body.style.overflow = 'hidden'
+    if (node.showModal) node.showModal()
+    else node.open = true
+    return () => { node.close?.(); document.body.style.overflow = overflow }
+  }, [])
+  return <dialog ref={dialog} aria-label={`Articles in ${row.po}`} onCancel={onClose}
+    className="fixed inset-y-0 right-0 left-auto m-0 h-dvh max-h-none w-full max-w-5xl overflow-y-auto bg-white px-4 pb-4 text-stone-900 shadow-lift backdrop:bg-stone-950/35">
+    <header className="sticky top-0 mb-3 flex items-center justify-between gap-2 border-b border-stone-200 bg-white py-3">
+      <div className="flex flex-wrap items-center gap-2">
+        <h3 className="text-sm font-semibold">Articles in {row.po} <span className="font-normal text-stone-600">{row.buyer} · {rows.length}</span></h3>
+        <ExEtaChip eta={row} />
+      </div>
+      <button type="button" className="btn btn-ghost min-h-11" onClick={onClose}>Close</button>
+    </header>
     {alerts.length > 0 && <ul className="mb-3 space-y-1">
       {alerts.map((al) => <li key={al.id} className="flex flex-wrap items-center gap-2 text-xs">
         <StateChip state={al.severity} text={STATE_TONE[al.severity].label} />
@@ -189,46 +203,44 @@ function PoDetail({ articles, poKey, onClose, etas }: { articles: EngineArticle[
             <th className="px-2 py-1.5 font-medium">Cutting</th>
             <th className="px-2 py-1.5 font-medium">Stitching</th>
             <th className="px-2 py-1.5 font-medium">Packing (PO / target)</th>
-            <th className="px-2 py-1.5 font-medium">EX check</th>
             <th className="px-2 py-1.5 font-medium">Task ETA</th>
           </tr>
         </thead>
         <tbody className="divide-y divide-stone-100">
           {rows.map((a) => {
-            const t = a.tracker
-            if (!t) return <tr key={a.id}><td className="px-2 py-2" colSpan={9}>{a.article || a.id}: no tracker data</td></tr>
+            const checks = a.tracker?.checks
             return <tr key={a.id}>
               <td className="px-2 py-2">
-                <p className="font-semibold text-stone-900">{a.article || a.id}</p>
-                <p className="text-[10px] text-stone-500">{[a.design_no, a.colour, a.size].filter(Boolean).join(' · ')}</p>
+                <p className="font-semibold text-stone-900">{cellText(a.article) || a.id}</p>
+                <p className="text-[10px] text-stone-500">{[a.design_no, a.colour, a.size].map(cellText).filter(Boolean).join(' · ')}</p>
               </td>
-              <td className="whitespace-nowrap px-2 py-2 tabular-nums text-stone-700">{a.ex_factory ?? a.ex ?? '—'}</td>
-              <td className="px-2 py-2"><StateChip state={t.checks.wh.state} text={t.checks.wh.label} /></td>
-              <td className="px-2 py-2"><StateChip state={t.checks.fabric.state} text={t.checks.fabric.label} title={t.checks.fabric.status ?? undefined} /></td>
-              <td className="px-2 py-2"><StateChip state={t.checks.cutting.state} text={t.checks.cutting.label} title={`Trims: ${t.checks.cutting.trims.state}`} /></td>
-              <td className="px-2 py-2"><StateChip state={t.checks.stitching.state} text={t.checks.stitching.label} title={`Trims: ${t.checks.stitching.trims.state}`} /></td>
+              <td className="px-2 py-2"><ExEtaChip eta={exFactoryEta([a], today)} /></td>
+              <td className="px-2 py-2"><CheckChip check={checks?.wh} /></td>
+              <td className="px-2 py-2"><CheckChip check={checks?.fabric} title={checks?.fabric?.status ?? undefined} /></td>
+              <td className="px-2 py-2"><CheckChip check={checks?.cutting} title={`Trims: ${checks?.cutting?.trims?.state ?? 'No data'}`} /></td>
+              <td className="px-2 py-2"><CheckChip check={checks?.stitching} title={`Trims: ${checks?.stitching?.trims?.state ?? 'No data'}`} /></td>
               <td className="px-2 py-2">
                 <div className="flex flex-wrap gap-1">
-                  <StateChip state={t.checks.packing.vs_po.state} text={`PO ${t.checks.packing.vs_po.label}`} />
-                  <StateChip state={t.checks.packing.vs_target.state} text={`Tgt ${t.checks.packing.vs_target.label}`} />
+                  <CheckChip check={checks?.packing?.vs_po} prefix="PO " />
+                  <CheckChip check={checks?.packing?.vs_target} prefix="Tgt " />
                 </div>
               </td>
-              <td className="px-2 py-2"><StateChip state={t.checks.ex.state} text={t.checks.ex.label} /></td>
               <td className="px-2 py-2"><EtaChips stages={etas?.get(a.id)} /></td>
             </tr>
           })}
         </tbody>
       </table>
     </div>
-  </div>
+  </dialog>
 }
 
-export function PoTrackerBoard({ articles, initialFocus = 'all', initialPo = null, limit, showHistory = true, etas }: {
+export function PoTrackerBoard({ articles, initialFocus = 'all', initialPo = null, limit, showHistory = true, etas, onExport }: {
   articles: EngineArticle[]
   initialFocus?: TrackerFocus
   initialPo?: string | null
   limit?: number
   showHistory?: boolean
+  onExport?: (articles: EngineArticle[], today: string) => void
   /** Task ETAs per PO key and per article id (from ppc_assignments). */
   etas?: { byPo?: Map<string, StageEta[]>; byArticle?: Map<string, StageEta[]> }
 }) {
@@ -238,36 +250,36 @@ export function PoTrackerBoard({ articles, initialFocus = 'all', initialPo = nul
   const [search, setSearch] = useState('')
   const [showAll, setShowAll] = useState(false)
 
+  const today = istToday()
+  const allRows = useMemo(() => poTrackerRows(articles, today), [articles, today])
   const filtered = useMemo(() => {
     const needle = search.trim().toLowerCase()
-    return articles.filter((a) => {
-      if (!matchesTrackerFilter(a, focus, filter)) return false
-      if (!needle) return true
-      return [a.buyer, a.po, a.article, a.design_no, a.design, a.colour, a.size].join(' ').toLowerCase().includes(needle)
-    })
-  }, [articles, focus, filter, search])
+    return allRows.filter(row => matchesTrackerFilter(row, focus, filter) && (!needle || row.items.some(a =>
+      [a.buyer, a.po, a.article, a.design_no, a.design, a.colour, a.size].join(' ').toLowerCase().includes(needle))))
+  }, [allRows, focus, filter, search])
 
-  const poRows = useMemo(() => {
-    const rows = poTrackerRows(filtered)
-    return limit && !showAll ? rows.slice(0, limit) : rows
-  }, [filtered, limit, showAll])
+  const counts = useMemo(() => {
+    const totals = { breach: 0, watch: 0, ok: 0, unknown: 0, articles: 0, alerts: 0 }
+    for (const row of filtered) {
+      const state = focusState(row, focus)
+      totals[state === 'info' ? 'ok' : state]++
+      totals.articles += row.articles
+      totals.alerts += row.alerts.length
+    }
+    return totals
+  }, [filtered, focus])
 
-  const alerts = useMemo(() => flattenAlerts(filtered), [filtered])
-  const counts = useMemo(() => ({
-    breach: filtered.filter((a) => focusState(a, focus) === 'breach').length,
-    watch: filtered.filter((a) => focusState(a, focus) === 'watch').length,
-    ok: filtered.filter((a) => ['ok', 'info'].includes(focusState(a, focus))).length,
-    unknown: filtered.filter((a) => focusState(a, focus) === 'unknown').length,
-  }), [filtered, focus])
-
-  const poTotal = poTrackerRows(filtered).length
+  const poTotal = filtered.length
+  const poRows = limit && !showAll ? filtered.slice(0, limit) : filtered
+  useEffect(() => { setPo(initialPo) }, [initialPo])
+  const selected = po && filtered.find(row => row.key === po.trim().toUpperCase() || row.po.toUpperCase() === po.trim().toUpperCase())
 
   return <section aria-label="PO tracker" className="space-y-4">
     <div className="flex flex-wrap items-start justify-between gap-3">
       <div>
         <h3 className="text-sm font-semibold tracking-tight text-stone-900">PO tracker: five checks against ex-factory</h3>
         <p className="mt-0.5 max-w-3xl text-xs text-stone-500">
-          Per PO: WH qty and fabric, cutting against trims, stitching against trims, packing against PO qty and packing target, all against the ex-factory date.
+          ETA is the earliest unshipped ex-factory date. Filters select whole POs, including all their articles.
           Colours: green = on track, blue = ahead, amber = watch, red = breach, grey = no data.
         </p>
       </div>
@@ -295,8 +307,12 @@ export function PoTrackerBoard({ articles, initialFocus = 'all', initialPo = nul
       <input value={search} onChange={(e) => setSearch(e.target.value)} placeholder="Search buyer, PO, article, design, colour, size"
         aria-label="Search tracked articles"
         className="input min-h-9 max-w-xs text-xs" />
-      <span className="text-[11px] tabular-nums text-stone-500">{filtered.length} of {articles.length} articles · {alerts.length} alerts</span>
+      <span className="text-[11px] tabular-nums text-stone-500">{counts.articles} of {articles.length} articles · {counts.alerts} alerts</span>
       {(search || filter !== 'all') && <button type="button" className="text-[11px] font-medium text-brand-800 underline underline-offset-4" onClick={() => { setSearch(''); setFilter('all') }}>Clear filters</button>}
+      {onExport && <button type="button" className="btn btn-primary ml-auto min-h-9 gap-2" disabled={!poTotal}
+        onClick={() => onExport(filtered.flatMap(row => row.items), today)}>
+        <Icon name="archive" size={15} /> Export CSV
+      </button>}
     </div>
 
     <div className="overflow-x-auto rounded-xl border border-stone-200 bg-white">
@@ -317,7 +333,7 @@ export function PoTrackerBoard({ articles, initialFocus = 'all', initialPo = nul
           </tr>
         </thead>
         <tbody className="divide-y divide-stone-100">
-          {poRows.map((row) => <PoRow key={row.key} row={row} focus={focus} active={po === row.key} etas={etas?.byPo?.get(row.key)} onPick={() => setPo((prev) => prev === row.key ? null : row.key)} />)}
+          {poRows.map((row) => <PoRow key={row.key} row={row} focus={focus} active={!!selected && selected.key === row.key} etas={etas?.byPo?.get(row.key)} onPick={() => setPo(row.key)} />)}
           {!poRows.length && <tr><td colSpan={11} className="px-3 py-6 text-center text-xs text-stone-500">No POs match this view.</td></tr>}
         </tbody>
       </table>
@@ -325,6 +341,6 @@ export function PoTrackerBoard({ articles, initialFocus = 'all', initialPo = nul
     {limit && poTotal > limit && <button type="button" aria-expanded={showAll} onClick={() => setShowAll((v) => !v)}
       className="min-h-9 text-xs font-medium text-brand-800 underline underline-offset-4">{showAll ? 'Show fewer POs' : `Show all ${poTotal} POs`}</button>}
 
-    {po && <PoDetail articles={filtered} poKey={po} etas={etas?.byArticle} onClose={() => setPo(null)} />}
+    {selected && <PoDetail row={selected} today={today} etas={etas?.byArticle} onClose={() => setPo(null)} />}
   </section>
 }
