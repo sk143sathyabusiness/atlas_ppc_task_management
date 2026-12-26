@@ -48,12 +48,6 @@ export const WORKSPACE_NAV: NavItem[] = [
     end: true,
   },
   {
-    to: '/po-tracker',
-    label: 'PO tracker',
-    icon: 'target',
-    hint: 'Five checks per PO against ex-factory, with alerts and ageing',
-  },
-  {
     to: '/reports',
     label: 'Reports',
     icon: 'activity',

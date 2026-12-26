@@ -22,6 +22,7 @@ const mocks = vi.hoisted(() => ({
   runRefresh: vi.fn(async () => ({ job_id: 'j1' })),
   fetchStatus: vi.fn(async () => ({ version: null, as_of: null, data_available: false, error: null })),
   fetchArticles: vi.fn(async () => ({ articles: [], as_of: null, version: null })),
+  syncTrackerHistory: vi.fn(async () => ({ history: [], open: 0, breach: 0, watch: 0, new: 0, trim_stages: {} })),
 }))
 
 vi.mock('../src/production/engineClient', () => mocks)

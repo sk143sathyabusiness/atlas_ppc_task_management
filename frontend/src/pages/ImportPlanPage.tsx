@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { LiveBanner } from '../components/LiveBanner'
 import { StaleChip } from '../components/StaleChip'
@@ -18,8 +18,8 @@ import { PageHeader } from '../components/ui'
 import {
   setDriveLink,
   setOneDriveLink,
+  syncTrackerHistory,
   uploadSource,
-
   type SourceRole,
   type SourceStatus,
 } from '../production/engineClient'
@@ -76,6 +76,7 @@ export function ImportPlanPage() {
   const [calculated, setCalculated] = useState<Calc[]>([])
   const job = useSaveJob()
   const saving = job.state === 'running'
+  const lastSyncedProcessed = useRef<number | null>(null)
   const [basis, setBasis] = useState<MonthWeekBasis>('pp')
 
   const canManage = has('tasks.create')
@@ -180,6 +181,21 @@ export function ImportPlanPage() {
       setError(err instanceof Error ? err.message : 'Save failed')
     }
   }
+
+  // Persist the PO tracker (alerts + trim-stage overrides) to the backend once a
+  // four-file save finishes, so the PO tracker is assigned alongside the saved
+  // department tasks and survives across refreshes.
+  useEffect(() => {
+    if (
+      job.state === 'done' &&
+      job.total > 0 &&
+      job.processed === job.total &&
+      lastSyncedProcessed.current !== job.processed
+    ) {
+      lastSyncedProcessed.current = job.processed
+      void syncTrackerHistory()
+    }
+  }, [job.state, job.processed, job.total, syncTrackerHistory])
 
   const readyCount = slots.filter((s) => s.role !== 'history' && statuses[s.role]?.has_document).length
 
