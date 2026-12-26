@@ -109,6 +109,9 @@ export type PoTrackerRow = ExEta & {
   breach: number
   watch: number
   alerts: FlatAlert[]
+  plan_match: 'matched' | 'ambiguous' | 'missing' | null
+  plan_start: string | null
+  plan_end: string | null
 }
 
 /** Aggregate the tracker checks per PO (buyer + PO). Worst state wins. */
@@ -123,15 +126,25 @@ export function poTrackerRows(articles: EngineArticle[], today = localDay()): Po
     const state = worstState([...items.map(a => focusState(a, 'all')), ...Object.values(checks), eta.ex])
     let ppAgeDays: number | null = null
     let ordered = 0, packed = 0
+    let plan_match: 'matched' | 'ambiguous' | 'missing' | null = null
+    let plan_start: string | null = null
+    let plan_end: string | null = null
     for (const a of items) {
       ordered += a.ordered ?? 0
       packed += a.packed ?? 0
       const pp = a.tracker?.ageing?.pp_days ?? a.ageing?.days
       if (pp != null && (ppAgeDays == null || pp > ppAgeDays)) ppAgeDays = pp
+      if (a.plan_match) {
+        if (!plan_match || plan_match === 'missing') plan_match = a.plan_match
+        else if (plan_match === 'matched' && a.plan_match === 'ambiguous') plan_match = 'ambiguous'
+      }
+      if (a.plan_start && (!plan_start || a.plan_start < plan_start)) plan_start = a.plan_start
+      if (a.plan_end && (!plan_end || a.plan_end > plan_end)) plan_end = a.plan_end
     }
     out.push({
       key, items, po: cellText(items[0].po) || 'No PO', buyer: cellText(items[0].buyer) || '—',
       articles: items.length, ordered, packed, ppAgeDays, state, ...checks, ...eta, exOverdue: eta.ex === 'breach',
+      plan_match, plan_start, plan_end,
       alerts, breach: alerts.filter(a => a.severity === 'breach').length, watch: alerts.filter(a => a.severity === 'watch').length,
     })
   }

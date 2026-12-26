@@ -131,7 +131,7 @@ export function mondayOf(date: string | null | undefined): string | null {
   return d.toISOString().slice(0, 10)
 }
 
-function plusDays(key: string, days: number): string {
+export function plusDays(key: string, days: number): string {
   const d = new Date(`${key}T00:00:00Z`)
   d.setUTCDate(d.getUTCDate() + days)
   return d.toISOString().slice(0, 10)

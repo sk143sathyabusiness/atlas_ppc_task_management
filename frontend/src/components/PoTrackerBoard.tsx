@@ -1,13 +1,15 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { Link } from 'react-router-dom'
-import type { EngineArticle, TrackerCheck, TrackerState } from '../production/engineClient'
-import { cellText, exFactoryEta } from '../production/monthWeek'
+import type { EngineArticle, TrackerState } from '../production/engineClient'
+import { cellText, exDateOf, exFactoryEta, mondayOf, plusDays, weekLabel } from '../production/monthWeek'
+import {
+  STATE_TONE, etaTone, istToday, focusState, matchesTrackerFilter, normaliseState, poTrackerRows,
+  type PoTrackerRow, type StageEta, type TrackerFilter, type TrackerFocus,
+  shortEta,
+} from '../production/tracker'
 import { ExEtaChip } from './MonthWeekBoard'
 import { downloadTrackerHistory, syncTrackerHistory, uploadTrackerHistory } from '../production/engineClient'
-import {
-  STATE_TONE, etaTone, istToday, focusState, matchesTrackerFilter, normaliseState, poTrackerRows, shortEta,
-  type PoTrackerRow, type StageEta, type TrackerFilter, type TrackerFocus,
-} from '../production/tracker'
+import type { TrackerCheck } from '../production/engineClient'
 import { Icon } from './icons'
 
 const FOCUS: { id: TrackerFocus; label: string }[] = [
@@ -147,6 +149,13 @@ function PoRow({ row, active, onPick, focus, etas }: { row: PoTrackerRow; active
     <td className={`px-2 py-2 ${focus === 'stitching' ? 'bg-amber-50/40' : ''}`}><StateChip state={row.stitching} text={STATE_TONE[row.stitching].label} /></td>
     <td className={`px-2 py-2 ${focus === 'packing' ? 'bg-amber-50/40' : ''}`}><StateChip state={row.packing} text={STATE_TONE[row.packing].label} /></td>
     <td className={`px-2 py-2 ${focus === 'ex' ? 'bg-amber-50/40' : ''}`}><ExEtaChip eta={row} /></td>
+    <td className="px-2 py-2 whitespace-nowrap">
+      <span className={`inline-flex items-center gap-1 px-1.5 py-0.5 rounded-full text-[10px] font-medium ${row.plan_match === 'matched' ? 'bg-emerald-50 text-emerald-800' : row.plan_match === 'ambiguous' ? 'bg-amber-50 text-amber-800' : row.plan_match === 'missing' ? 'bg-rose-50 text-rose-800' : 'bg-stone-100 text-stone-500'}`}>
+        {row.plan_match === 'matched' ? 'Plan matched' : row.plan_match === 'ambiguous' ? 'Plan ambiguous' : row.plan_match === 'missing' ? 'Plan missing' : '—'}
+      </span>
+      {row.plan_start && <span className="block text-[10px] text-stone-400">{row.plan_start}</span>}
+      {row.plan_end && row.plan_end !== row.plan_start && <span className="block text-[10px] text-stone-400">→ {row.plan_end}</span>}
+    </td>
     <td className="px-2 py-2"><EtaChips stages={etas} /></td>
     <td className="px-2 py-2">
       {alertCount > 0
@@ -198,6 +207,7 @@ function PoDetail({ row, today, onClose, etas }: { row: PoTrackerRow; today: str
           <tr className="bg-stone-50 text-[10px] uppercase tracking-wide text-stone-500">
             <th className="px-2 py-1.5 font-medium">Article</th>
             <th className="px-2 py-1.5 font-medium">ETA (EX)</th>
+            <th className="px-2 py-1.5 font-medium">Plan</th>
             <th className="px-2 py-1.5 font-medium">WH</th>
             <th className="px-2 py-1.5 font-medium">Fabric</th>
             <th className="px-2 py-1.5 font-medium">Cutting</th>
@@ -215,6 +225,10 @@ function PoDetail({ row, today, onClose, etas }: { row: PoTrackerRow; today: str
                 <p className="text-[10px] text-stone-500">{[a.design_no, a.colour, a.size].map(cellText).filter(Boolean).join(' · ')}</p>
               </td>
               <td className="px-2 py-2"><ExEtaChip eta={exFactoryEta([a], today)} /></td>
+              <td className="px-2 py-2 whitespace-nowrap text-[10px]">
+                {a.plan_start ? <span className="text-stone-700">{a.plan_start}</span> : <span className="text-stone-400">—</span>}
+                {a.plan_end && a.plan_end !== a.plan_start && <span className="text-stone-500"> → {a.plan_end}</span>}
+              </td>
               <td className="px-2 py-2"><CheckChip check={checks?.wh} /></td>
               <td className="px-2 py-2"><CheckChip check={checks?.fabric} title={checks?.fabric?.status ?? undefined} /></td>
               <td className="px-2 py-2"><CheckChip check={checks?.cutting} title={`Trims: ${checks?.cutting?.trims?.state ?? 'No data'}`} /></td>
@@ -249,14 +263,50 @@ export function PoTrackerBoard({ articles, initialFocus = 'all', initialPo = nul
   const [po, setPo] = useState<string | null>(initialPo)
   const [search, setSearch] = useState('')
   const [showAll, setShowAll] = useState(false)
+  const [thisMonth, setThisMonth] = useState(false)
+  const [weekWise, setWeekWise] = useState(false)
 
   const today = istToday()
-  const allRows = useMemo(() => poTrackerRows(articles, today), [articles, today])
+  const monthArticles = useMemo(() => {
+    if (!thisMonth) return articles
+    return articles.filter((a) => {
+      const ex = exDateOf(a)
+      if (!ex) return false
+      return ex.slice(0, 7) === today.slice(0, 7)
+    })
+  }, [articles, thisMonth, today])
+
+  const allRows = useMemo(() => poTrackerRows(monthArticles, today), [monthArticles, today])
   const filtered = useMemo(() => {
     const needle = search.trim().toLowerCase()
     return allRows.filter(row => matchesTrackerFilter(row, focus, filter) && (!needle || row.items.some(a =>
       [a.buyer, a.po, a.article, a.design_no, a.design, a.colour, a.size].join(' ').toLowerCase().includes(needle))))
   }, [allRows, focus, filter, search])
+
+  // Week-wise grouping: group POs by Monday of ex-factory week
+  const weekGroups = useMemo(() => {
+    if (!weekWise) return []
+    const byWeek = new Map<string, typeof filtered>()
+    for (const row of filtered) {
+      const ex = exDateOf(row.items[0]) || row.items.map(a => exDateOf(a)).find(Boolean) || null
+      const weekStart = ex ? mondayOf(ex) : null
+      const key = weekStart || 'none'
+      const g = byWeek.get(key)
+      if (g) g.push(row)
+      else byWeek.set(key, [row])
+    }
+    return [...byWeek.entries()].sort(([a], [b]) => {
+      if (a === 'none') return 1
+      if (b === 'none') return -1
+      return a.localeCompare(b)
+    }).map(([key, rows]) => ({
+      key,
+      start: key === 'none' ? null : key,
+      end: key ? plusDays(key, 6) : null,
+      label: key ? weekLabel(key) : 'No date',
+      rows,
+    }))
+  }, [filtered, weekWise])
 
   const counts = useMemo(() => {
     const totals = { breach: 0, watch: 0, ok: 0, unknown: 0, articles: 0, alerts: 0 }
@@ -286,6 +336,14 @@ export function PoTrackerBoard({ articles, initialFocus = 'all', initialPo = nul
       <div className="flex flex-wrap gap-1 rounded-xl bg-stone-100 p-1 text-xs">
         {FOCUS.map((f) => <button key={f.id} type="button" aria-pressed={focus === f.id} onClick={() => setFocus(f.id)}
           className={`min-h-9 rounded-lg px-2.5 font-medium transition ${focus === f.id ? 'bg-white text-stone-900 shadow-sm ring-1 ring-stone-200' : 'text-stone-500 hover:text-stone-800'}`}>{f.label}</button>)}
+        <button type="button" aria-pressed={thisMonth} onClick={() => setThisMonth(!thisMonth)}
+          className={`min-h-9 rounded-lg px-2.5 font-medium transition ${thisMonth ? 'bg-white text-stone-900 shadow-sm ring-1 ring-stone-200' : 'text-stone-500 hover:text-stone-800'}`}>
+          This month
+        </button>
+        <button type="button" aria-pressed={weekWise} onClick={() => setWeekWise(!weekWise)}
+          className={`min-h-9 rounded-lg px-2.5 font-medium transition ${weekWise ? 'bg-white text-stone-900 shadow-sm ring-1 ring-stone-200' : 'text-stone-500 hover:text-stone-800'}`}>
+          Week-wise
+        </button>
       </div>
     </div>
 
@@ -329,12 +387,21 @@ export function PoTrackerBoard({ articles, initialFocus = 'all', initialPo = nul
             <th className="px-2 py-2 font-medium">Packing</th>
             <th className="px-2 py-2 font-medium">ETA (ex-factory)</th>
             <th className="px-2 py-2 font-medium">Task ETA (all stages)</th>
+            <th className="px-2 py-2 font-medium">Plan match</th>
             <th className="px-2 py-2 font-medium">Alerts</th>
           </tr>
         </thead>
         <tbody className="divide-y divide-stone-100">
-          {poRows.map((row) => <PoRow key={row.key} row={row} focus={focus} active={!!selected && selected.key === row.key} etas={etas?.byPo?.get(row.key)} onPick={() => setPo(row.key)} />)}
-          {!poRows.length && <tr><td colSpan={11} className="px-3 py-6 text-center text-xs text-stone-500">No POs match this view.</td></tr>}
+          {weekWise
+            ? weekGroups.map((g) => (
+                <tr key={g.key ?? 'none'}>
+                  <td colSpan={11} className="px-3 py-2 bg-stone-50 text-[10px] uppercase tracking-wide text-stone-500 font-medium border-b border-stone-200">
+                    {g.label} ({g.rows.length} PO{g.rows.length === 1 ? '' : 's'}) {g.end ? `· ${g.start} → ${g.end}` : ''}
+                  </td>
+                </tr>
+              ))
+            : poRows.map((row) => <PoRow key={row.key} row={row} focus={focus} active={!!selected && selected.key === row.key} etas={etas?.byPo?.get(row.key)} onPick={() => setPo(row.key)} />)}
+          {!weekWise && !poRows.length && <tr><td colSpan={11} className="px-3 py-6 text-center text-xs text-stone-500">No POs match this view.</td></tr>}
         </tbody>
       </table>
     </div>
