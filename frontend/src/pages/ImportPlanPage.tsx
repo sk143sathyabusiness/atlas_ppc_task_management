@@ -310,7 +310,7 @@ export function ImportPlanPage() {
         <p className="text-xs text-stone-500">{readyCount}/4 sources connected{articles.length ? ` | ${articles.length} meeting rows parsed` : ''}</p>
       </div>
 
-      {error && <p className="rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 text-sm text-rose-700" role="alert">{error}</p>}
+      {(error || live.error) && <p className="rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 text-sm text-rose-700" role="alert">{error || live.error}</p>}
 
       {engineArticles && (
         <section className="card p-5">
