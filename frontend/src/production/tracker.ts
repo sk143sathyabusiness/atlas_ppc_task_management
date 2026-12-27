@@ -1,10 +1,16 @@
-import type { EngineArticle, TrackerState } from './engineClient'
+﻿import type { EngineArticle } from './engineClient'
 import type { Assignment } from './tasks'
 import { localDay } from './model'
-import { cellText, exDateOf, exFactoryEta, groupByPo, poKeyOf, type ExEta } from './monthWeek'
+import { cellText, exDateOf, exFactoryEta, groupByPo, poKeyOf, mondayOf, weekLabel, type ExEta } from './monthWeek'
 
 export type TrackerFocus = 'all' | 'wh' | 'cutting' | 'stitching' | 'packing' | 'ex'
 export type TrackerFilter = 'all' | 'breach' | 'watch' | 'ok' | 'unknown'
+export type FilterScope = 'articles' | 'pos'
+export type TrackerColumn = 'po' | 'ordered' | 'ppAge' | 'wh' | 'fabric' | 'cutting' | 'stitching' | 'packing' | 'ex' | 'exDate' | 'taskEta' | 'plan' | 'alerts'
+
+type SortKind = 'none' | 'asc' | 'desc'
+export type ColumnFilter = { selected: string[] | null; search: string; sort: SortKind }
+export type TrackerFilters = Record<TrackerColumn, ColumnFilter>
 
 export const STATE_RANK: Record<TrackerState, number> = { ok: 0, info: 1, unknown: 2, watch: 3, breach: 4 }
 
@@ -78,7 +84,7 @@ export function flattenAlerts(articles: EngineArticle[]): FlatAlert[] {
         poKey: poKeyOf(a),
         articleId: a.id,
         po: cellText(a.po) || 'No PO',
-        buyer: cellText(a.buyer) || '—',
+        buyer: cellText(a.buyer) || '-',
         article: cellText(a.article) || a.id,
         designNo: cellText(a.design_no),
         label: alert.label,
@@ -109,10 +115,125 @@ export type PoTrackerRow = ExEta & {
   breach: number
   watch: number
   alerts: FlatAlert[]
+  taskEta: string | null
+  plan_match: 'matched' | 'ambiguous' | 'missing' | null
+  plan_start: string | null
+  plan_end: string | null
+}
+
+export const TRACKER_COLUMNS: Array<{ id: TrackerColumn; label: string; kind: 'text' | 'number' | 'date' | 'state' }> = [
+  { id: 'po', label: 'PO / Buyer', kind: 'text' },
+  { id: 'ordered', label: 'Ordered', kind: 'number' },
+  { id: 'ppAge', label: 'PP age', kind: 'number' },
+  { id: 'wh', label: 'WH', kind: 'state' },
+  { id: 'fabric', label: 'Fabric', kind: 'state' },
+  { id: 'cutting', label: 'Cutting', kind: 'state' },
+  { id: 'stitching', label: 'Stitching', kind: 'state' },
+  { id: 'packing', label: 'Packing', kind: 'state' },
+  { id: 'ex', label: 'ETA (ex-factory)', kind: 'state' },
+  { id: 'exDate', label: 'Ex date', kind: 'date' },
+  { id: 'taskEta', label: 'Task ETA', kind: 'date' },
+  { id: 'plan', label: 'Plan match', kind: 'text' },
+  { id: 'alerts', label: 'Alerts', kind: 'number' },
+]
+
+export function emptyTrackerFilters(): TrackerFilters {
+  const out = {} as TrackerFilters
+  for (const c of TRACKER_COLUMNS) out[c.id] = { selected: null, search: '', sort: 'none' }
+  return out
+}
+
+export function columnKind(col: TrackerColumn) {
+  return TRACKER_COLUMNS.find(c => c.id === col)!.kind
+}
+
+const BLANK = '(Blanks)'
+function norm(value: string | number | null | undefined): string {
+  if (value == null || value === '') return BLANK
+  return String(value)
+}
+function parseNumber(value: string): number | null {
+  const n = Number(String(value).replace(/,/g, ''))
+  return Number.isFinite(n) ? n : null
+}
+function planLabel(v: PoTrackerRow['plan_match']) {
+  return v === 'matched' ? 'Plan matched' : v === 'ambiguous' ? 'Plan ambiguous' : v === 'missing' ? 'Plan missing' : BLANK
+}
+
+export function columnValue(row: PoTrackerRow, col: TrackerColumn): string {
+  switch (col) {
+    case 'po': return `${row.po} ${row.buyer}`
+    case 'ordered': return String(row.ordered)
+    case 'ppAge': return row.ppAgeDays == null ? BLANK : String(row.ppAgeDays)
+    case 'wh': return STATE_TONE[row.wh].label
+    case 'fabric': return STATE_TONE[row.fabric].label
+    case 'cutting': return STATE_TONE[row.cutting].label
+    case 'stitching': return STATE_TONE[row.stitching].label
+    case 'packing': return STATE_TONE[row.packing].label
+    case 'ex': return row.exDate ? row.exDate : BLANK
+    case 'exDate': return row.exDate || BLANK
+    case 'taskEta': return row.taskEta || BLANK
+    case 'plan': return planLabel(row.plan_match)
+    case 'alerts': return String(row.alerts.length)
+  }
+}
+
+export function sortRows(rows: PoTrackerRow[], filters: TrackerFilters): PoTrackerRow[] {
+  const active = TRACKER_COLUMNS.find(c => filters[c.id].sort !== 'none')
+  if (!active) return rows
+  const dir = filters[active.id].sort === 'desc' ? -1 : 1
+  const kind = active.kind
+  return [...rows].sort((a, b) => {
+    const av = columnValue(a, active.id)
+    const bv = columnValue(b, active.id)
+    if (av === BLANK && bv === BLANK) return 0
+    if (av === BLANK) return 1
+    if (bv === BLANK) return -1
+    let cmp = 0
+    if (kind === 'number') cmp = (parseNumber(av) ?? 0) - (parseNumber(bv) ?? 0)
+    else cmp = av.localeCompare(bv, undefined, { numeric: true, sensitivity: 'base' })
+    return cmp * dir || a.po.localeCompare(b.po, undefined, { numeric: true })
+  })
+}
+
+export function applyColumnFilters(rows: PoTrackerRow[], filters: TrackerFilters): PoTrackerRow[] {
+  return rows.filter(row => TRACKER_COLUMNS.every(c => {
+    const f = filters[c.id]
+    const value = columnValue(row, c.id)
+    if (f.search && !value.toLowerCase().includes(f.search.toLowerCase())) return false
+    if (f.selected && !f.selected.includes(value)) return false
+    return true
+  }))
+}
+
+export function filterTrackerRows(rows: PoTrackerRow[], focus: TrackerFocus, filter: TrackerFilter, search: string, filters: TrackerFilters): PoTrackerRow[] {
+  const needle = search.trim().toLowerCase()
+  const base = rows.filter(row => matchesTrackerFilter(row, focus, filter) && (!needle || row.items.some(a =>
+    [a.buyer, a.po, a.article, a.design_no, a.design, a.colour, a.size].join(' ').toLowerCase().includes(needle))))
+  return sortRows(applyColumnFilters(base, filters), filters)
+}
+
+export function articleMatchesColumns(article: EngineArticle, filters: TrackerFilters, poEtasByKey: Map<string, StageEta[]>): boolean {
+  const row = poTrackerRows([article])[0]
+  const key = poKeyOf(article)
+  row.taskEta = poEtasByKey.get(key)?.[0]?.eta ?? null
+  return TRACKER_COLUMNS.every(c => {
+    if (c.id === 'po') return true
+    const f = filters[c.id]
+    const value = columnValue(row, c.id)
+    if (f.search && !value.toLowerCase().includes(f.search.toLowerCase())) return false
+    if (f.selected && !f.selected.includes(value)) return false
+    return true
+  })
+}
+
+export function scopedArticles(rows: PoTrackerRow[], filters: TrackerFilters, scope: FilterScope, poEtasByKey: Map<string, StageEta[]>): EngineArticle[] {
+  if (scope === 'pos') return rows.flatMap(r => r.items)
+  return rows.flatMap(r => r.items.filter(a => articleMatchesColumns(a, filters, poEtasByKey)))
 }
 
 /** Aggregate the tracker checks per PO (buyer + PO). Worst state wins. */
-export function poTrackerRows(articles: EngineArticle[], today = localDay()): PoTrackerRow[] {
+export function poTrackerRows(articles: EngineArticle[], today = localDay(), poEtasByKey = new Map<string, StageEta[]>()): PoTrackerRow[] {
   const out: PoTrackerRow[] = []
   for (const [key, items] of groupByPo(articles)) {
     const eta = exFactoryEta(items, today)
@@ -123,15 +244,25 @@ export function poTrackerRows(articles: EngineArticle[], today = localDay()): Po
     const state = worstState([...items.map(a => focusState(a, 'all')), ...Object.values(checks), eta.ex])
     let ppAgeDays: number | null = null
     let ordered = 0, packed = 0
+    let plan_match: 'matched' | 'ambiguous' | 'missing' | null = null
+    let plan_start: string | null = null
+    let plan_end: string | null = null
     for (const a of items) {
       ordered += a.ordered ?? 0
       packed += a.packed ?? 0
       const pp = a.tracker?.ageing?.pp_days ?? a.ageing?.days
       if (pp != null && (ppAgeDays == null || pp > ppAgeDays)) ppAgeDays = pp
+      if (a.plan_match) {
+        if (!plan_match || plan_match === 'missing') plan_match = a.plan_match
+        else if (plan_match === 'matched' && a.plan_match === 'ambiguous') plan_match = 'ambiguous'
+      }
+      if (a.plan_start && (!plan_start || a.plan_start < plan_start)) plan_start = a.plan_start
+      if (a.plan_end && (!plan_end || a.plan_end > plan_end)) plan_end = a.plan_end
     }
     out.push({
-      key, items, po: cellText(items[0].po) || 'No PO', buyer: cellText(items[0].buyer) || '—',
+      key, items, po: cellText(items[0].po) || 'No PO', buyer: cellText(items[0].buyer) || '-',
       articles: items.length, ordered, packed, ppAgeDays, state, ...checks, ...eta, exOverdue: eta.ex === 'breach',
+      plan_match, plan_start, plan_end, taskEta: poEtasByKey.get(key)?.[0]?.eta ?? null,
       alerts, breach: alerts.filter(a => a.severity === 'breach').length, watch: alerts.filter(a => a.severity === 'watch').length,
     })
   }
@@ -142,7 +273,7 @@ export function poTrackerRows(articles: EngineArticle[], today = localDay()): Po
 export const TRACKER_CSV_HEADERS = [
   'Buyer', 'PO', 'Article', 'Design no', 'State', 'PP', 'EX', 'Days to EX', 'PP age',
   'Ordered', 'WH qty', 'Fabric', 'Cutting', 'Sewing', 'Packed', 'Packing target', 'Shipped', 'Alerts',
-  'EX status', 'PO ETA (ex-factory)', 'PO days to EX', 'PO EX status',
+  'EX status', 'PO ETA (ex-factory)', 'PO days to EX', 'PO EX status', 'Plan match', 'Plan start', 'Plan end',
 ]
 
 /** One CSV row per article with the five tracker checks. */
@@ -163,6 +294,7 @@ export function trackerCsvRows(articles: EngineArticle[], today = localDay()): s
       String(a.packed ?? ''), String(a.packed_target ?? ''), String(a.shipped ?? ''),
       (t?.alerts ?? []).map((al) => al.label).join('; '),
       eta.exLabel, po.exDate ?? '', po.exDays == null ? '' : String(-po.exDays), po.exLabel,
+      a.plan_match ?? '', a.plan_start ?? '', a.plan_end ?? '',
     ]
   })
 }
@@ -251,3 +383,24 @@ export function shortEta(eta: string | null): string {
   if (!eta) return 'No ETA'
   return new Date(`${eta.slice(0, 10)}T00:00:00Z`).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', timeZone: 'UTC' })
 }
+
+export function displayRowsForWeek(rows: PoTrackerRow[], weekWise: boolean): Array<{ kind: 'week'; key: string; label: string; rows: PoTrackerRow[] } | { kind: 'row'; row: PoTrackerRow }> {
+  if (!weekWise) return rows.map(row => ({ kind: 'row' as const, row }))
+  const byWeek = new Map<string, PoTrackerRow[]>()
+  for (const row of rows) {
+    const ex = row.exDate || row.items.map(a => exDateOf(a)).find(Boolean) || null
+    const key = ex ? mondayOf(ex.slice(0, 10)) : 'none'
+    const list = byWeek.get(key) || []
+    list.push(row)
+    byWeek.set(key, list)
+  }
+  const out: Array<{ kind: 'week'; key: string; label: string; rows: PoTrackerRow[] } | { kind: 'row'; row: PoTrackerRow }> = []
+  for (const key of [...byWeek.keys()].sort((a,b) => a === 'none' ? 1 : b === 'none' ? -1 : a.localeCompare(b))) {
+    const group = byWeek.get(key)!
+    const label = key === 'none' ? 'No date' : `${weekLabel(key)} (${group.reduce((s,r)=>s+r.ordered,0).toLocaleString()} ordered)`
+    out.push({ kind: 'week', key, label, rows: group })
+    for (const row of group) out.push({ kind: 'row', row })
+  }
+  return out
+}
+

@@ -84,6 +84,9 @@ export type EngineArticle = {
   ex_week?: string | null
   ex_month?: string | null
   ex_factory?: string | null
+  plan_match?: 'matched' | 'ambiguous' | 'missing' | null
+  plan_start?: string | null
+  plan_end?: string | null
   ordered: number | null
   wh_qty: number | null
   wh_plan?: number | null
