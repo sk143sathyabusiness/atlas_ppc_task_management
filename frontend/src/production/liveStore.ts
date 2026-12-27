@@ -65,8 +65,12 @@ async function poll(mode: 'passive' | 'manual' | 'change', previous?: Promise<vo
       const failed = coreRoles.find(role => st[role]?.last_error)
       if (failed) throw new Error(`Could not sync ${failed}: ${st[failed].last_error}`)
       const missing = coreRoles.filter(role => !st[role]?.has_document)
-      if (missing.length && mode === 'manual') throw new Error(`Upload or link the missing sources: ${missing.join(', ')}.`)
-      const snapshot = missing.length ? undefined : await rebuild(run)
+      if (missing.length) {
+        throw new Error(mode === 'manual'
+          ? `Upload or link the missing sources: ${missing.join(', ')}.`
+          : `Uploaded. Engine needs all 4 sources before refresh: missing ${missing.join(', ')}.`)
+      }
+      const snapshot = await rebuild(run)
       if (run !== generation) return
       rebuilding = false
       articles = await fetchArticles()

@@ -82,7 +82,7 @@ describe('live engine snapshots', () => {
     await refreshLiveNow()
     expect(getLiveState().statuses?.plan.has_document).toBe(false)
     expect(requests).not.toContain('POST /api/trims/refresh')
-    expect(getLiveState().error).toBe('')
+    expect(getLiveState().error).toMatch(/missing.*plan/i)
   })
 
   it('reports a source refresh request failure instead of rebuilding with old documents', async () => {
