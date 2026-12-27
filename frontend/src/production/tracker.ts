@@ -1,4 +1,4 @@
-﻿import type { EngineArticle } from './engineClient'
+﻿import type { EngineArticle, TrackerState } from './engineClient'
 import type { Assignment } from './tasks'
 import { localDay } from './model'
 import { cellText, exDateOf, exFactoryEta, groupByPo, poKeyOf, mondayOf, weekLabel, type ExEta } from './monthWeek'
@@ -148,10 +148,6 @@ export function columnKind(col: TrackerColumn) {
 }
 
 const BLANK = '(Blanks)'
-function norm(value: string | number | null | undefined): string {
-  if (value == null || value === '') return BLANK
-  return String(value)
-}
 function parseNumber(value: string): number | null {
   const n = Number(String(value).replace(/,/g, ''))
   return Number.isFinite(n) ? n : null
@@ -389,15 +385,15 @@ export function displayRowsForWeek(rows: PoTrackerRow[], weekWise: boolean): Arr
   const byWeek = new Map<string, PoTrackerRow[]>()
   for (const row of rows) {
     const ex = row.exDate || row.items.map(a => exDateOf(a)).find(Boolean) || null
-    const key = ex ? mondayOf(ex.slice(0, 10)) : 'none'
+    const key = (ex ? mondayOf(ex.slice(0, 10)) : null) ?? 'none'
     const list = byWeek.get(key) || []
     list.push(row)
     byWeek.set(key, list)
   }
   const out: Array<{ kind: 'week'; key: string; label: string; rows: PoTrackerRow[] } | { kind: 'row'; row: PoTrackerRow }> = []
-  for (const key of [...byWeek.keys()].sort((a,b) => a === 'none' ? 1 : b === 'none' ? -1 : a.localeCompare(b))) {
+  for (const key of [...byWeek.keys()].sort((a, b) => a === 'none' ? 1 : b === 'none' ? -1 : a.localeCompare(b))) {
     const group = byWeek.get(key)!
-    const label = key === 'none' ? 'No date' : `${weekLabel(key)} (${group.reduce((s,r)=>s+r.ordered,0).toLocaleString()} ordered)`
+    const label = key === 'none' ? 'No date' : `${weekLabel(key)} (${group.reduce((s, r) => s + r.ordered, 0).toLocaleString()} ordered)`
     out.push({ kind: 'week', key, label, rows: group })
     for (const row of group) out.push({ kind: 'row', row })
   }

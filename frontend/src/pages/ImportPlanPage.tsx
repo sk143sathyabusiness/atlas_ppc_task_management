@@ -336,22 +336,18 @@ export function ImportPlanPage() {
               <span className="text-stone-600">Cutting / Sewing started: <span className="font-semibold text-stone-900">{engineArticles.articles.filter((a) => (a.cutting ?? 0) > 0).length}</span> / <span className="font-semibold text-stone-900">{engineArticles.articles.filter((a) => (a.sewing ?? 0) > 0).length}</span></span>
               <Link to="/stages" className="font-medium text-stone-900 underline underline-offset-4">View stages</Link>
             </div>
-
             <div className="flex items-center justify-between rounded-xl border border-stone-200 bg-stone-50 px-3 py-2 text-sm">
               <span className="text-stone-600">Packed &gt; 0: <span className="font-semibold text-stone-900">{engineArticles.articles.filter((a) => (a.packed ?? 0) > 0).length}</span></span>
               <Link to="/packing" className="font-medium text-stone-900 underline underline-offset-4">View packing</Link>
             </div>
-
             <div className="flex items-center justify-between rounded-xl border border-stone-200 bg-stone-50 px-3 py-2 text-sm">
               <span className="text-stone-600">Ageing 31+ / ex-factory overdue: <span className="font-semibold text-stone-900">{engineArticles.articles.filter((a) => a.ageing?.bucket === '31+').length}</span> / <span className="font-semibold text-stone-900">{engineArticles.articles.filter((a) => a.ageing?.ex_overdue).length}</span></span>
               <Link to="/ageing" className="font-medium text-stone-900 underline underline-offset-4">View ageing</Link>
             </div>
-
             <div className="flex items-center justify-between rounded-xl border border-stone-200 bg-stone-50 px-3 py-2 text-sm">
               <span className="text-stone-600">Draft assignments: <span className="font-semibold text-stone-900">{taskCount ?? '-'}</span></span>
               <Link to="/tasks" className="font-medium text-stone-900 underline underline-offset-4">View tasks</Link>
             </div>
-
             <div className="flex items-center justify-between rounded-xl border border-stone-200 bg-stone-50 px-3 py-2 text-sm">
               <span className="text-stone-600">Report snapshot ready</span>
               <Link to="/reports" className="font-medium text-stone-900 underline underline-offset-4">View report</Link>
@@ -359,25 +355,6 @@ export function ImportPlanPage() {
             <div className="flex items-center justify-between rounded-xl border border-amber-200 bg-amber-50 px-3 py-2 text-sm">
               <span className="text-stone-700">PO tracker: <span className="font-semibold text-rose-700">{engineArticles.articles.filter((a) => a.tracker?.state === 'breach').length}</span> breach, <span className="font-semibold text-amber-800">{engineArticles.articles.filter((a) => a.tracker?.state === 'watch').length}</span> watch</span>
               <Link to="/po-tracker" className="font-medium text-stone-900 underline underline-offset-4">Open PO tracker</Link>
-            </div>
-            <div className="flex items-center justify-between rounded-xl border border-stone-200 bg-stone-50 px-3 py-2 text-sm">
-              <span className="text-stone-600">Packed &gt; 0: <span className="font-semibold text-stone-900">{engineArticles.articles.filter((a) => (a.packed ?? 0) > 0).length}</span></span>
-              <Link to="/packing" className="font-medium text-stone-900 underline underline-offset-4">View packing</Link>
-            </div>
-
-            <div className="flex items-center justify-between rounded-xl border border-stone-200 bg-stone-50 px-3 py-2 text-sm">
-              <span className="text-stone-600">Ageing 31+ / ex-factory overdue: <span className="font-semibold text-stone-900">{engineArticles.articles.filter((a) => a.ageing?.bucket === '31+').length}</span> / <span className="font-semibold text-stone-900">{engineArticles.articles.filter((a) => a.ageing?.ex_overdue).length}</span></span>
-              <Link to="/ageing" className="font-medium text-stone-900 underline underline-offset-4">View ageing</Link>
-            </div>
-
-            <div className="flex items-center justify-between rounded-xl border border-stone-200 bg-stone-50 px-3 py-2 text-sm">
-              <span className="text-stone-600">Draft assignments: <span className="font-semibold text-stone-900">{taskCount ?? '-'}</span></span>
-              <Link to="/tasks" className="font-medium text-stone-900 underline underline-offset-4">View tasks</Link>
-            </div>
-
-            <div className="flex items-center justify-between rounded-xl border border-stone-200 bg-stone-50 px-3 py-2 text-sm">
-              <span className="text-stone-600">Report snapshot ready</span>
-              <Link to="/reports" className="font-medium text-stone-900 underline underline-offset-4">View report</Link>
             </div>
             <div className="flex items-center justify-between rounded-xl border border-stone-200 bg-stone-50 px-3 py-2 text-sm sm:col-span-2">
               <span className="text-stone-600">Trims coverage: <span className="font-semibold text-stone-900">{engineArticles.articles.filter((a) => a.coverage?.status === 'missing').length}</span> missing, <span className="font-semibold text-stone-900">{engineArticles.articles.filter((a) => a.coverage?.status === 'partial').length}</span> partial</span>
