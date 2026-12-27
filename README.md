@@ -19,7 +19,7 @@ $env:ATLAS_SERVICE_KEY = 'local-dev-only'
 .\.venv\Scripts\python -m uvicorn app.main:app --reload
 ```
 
-Check `http://localhost:8000/api/health`. The API allows `http://localhost:5173` by default. Workbook snapshots are in memory unless you apply `backend/atlas_source_snapshots.sql` and set `SUPABASE_URL` and `SUPABASE_KEY` on the API server.
+Check `http://localhost:8000/api/health`. The API allows `http://localhost:5173` by default. Workbook snapshots are in memory unless you apply `backend/atlas_source_snapshots.sql` and set `SUPABASE_URL` and `SUPABASE_KEY` (server-only service-role key) on the API server.
 
 In a second terminal, set up `frontend/.env.local` with `VITE_SUPABASE_URL` and `VITE_SUPABASE_ANON_KEY` for your task database, plus the following for local development:
 
@@ -94,34 +94,27 @@ flowchart LR
 ## Project layout
 
 ```
-src/
-  lib/            supabase client, types, workday + forecast math, realtime
-  hooks/          data hooks (tasks, departments, profiles, notifications, ...)
-  components/     UI pieces (task table/form, progress editor, bell, popup, ...)
-  pages/          routes (dashboard, task detail, insights, admin/*)
-supabase/
-  migrations/     SQL migrations (schema, triggers, RLS, notification triggers)
-  functions/      Edge Functions: invite-user, morning-digest, reminder-cron, escalation-cron
-tests/            Vitest unit tests (workday, forecast)
+frontend/
+  src/                  React pages, components and production workflows
+  tests/                Vitest unit tests
+  e2e/                  Playwright browser tests
+backend/
+  app/                  FastAPI routes, workbook engine and services
+  tests/                Python tests and SQL fixtures
+  supabase/migrations/  Postgres schema, policies and triggers
+  supabase/functions/   Edge Functions
 ```
 
-## Local development
+## Frontend end-to-end tests
 
-```bash
-npm install
-npm run dev       # http://localhost:5173
-npm test          # unit tests
-npm run build     # type-check + production build
-```
+Run Playwright from `frontend/` against a test project:
 
-End-to-end (real browser, Playwright):
-
-```bash
+```powershell
 $env:SUPABASE_SERVICE_KEY = '<service role key>'   # needed to seed/cleanup test data
 npm run e2e
 ```
 
-Environment (`.env`, gitignored):
+Frontend environment (`frontend/.env.local`, gitignored):
 
 ```
 VITE_SUPABASE_URL=https://<ref>.supabase.co
@@ -130,6 +123,8 @@ VITE_TZ=Asia/Kolkata
 ```
 
 ## Supabase setup (linked project)
+
+Run the Supabase CLI commands from `backend/`.
 
 ```bash
 supabase link --project-ref cbilofenjsciqtxxmhhx
