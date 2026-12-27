@@ -5,21 +5,41 @@ Production task management for PPC and factory departments: assign quantity-base
 See [OVERVIEW.md](OVERVIEW.md) for the product summary.
 
 
-## PPC phases (local)
+## Run the PPC app locally
+
+One clone includes the React UI (`frontend/`), the FastAPI workbook and tracker API (`backend/app/`), and the task database migrations and Edge Functions (`backend/supabase/`).
+
+Start the API in one terminal from the repository root (Python 3.12, PowerShell):
+
+```powershell
+cd backend
+python -m venv .venv
+.\.venv\Scripts\python -m pip install -r requirements.txt
+$env:ATLAS_SERVICE_KEY = 'local-dev-only'
+.\.venv\Scripts\python -m uvicorn app.main:app --reload
+```
+
+Check `http://localhost:8000/api/health`. The API allows `http://localhost:5173` by default. Workbook snapshots are in memory unless you apply `backend/atlas_source_snapshots.sql` and set `SUPABASE_URL` and `SUPABASE_KEY` on the API server.
+
+In a second terminal, set up `frontend/.env.local` with `VITE_SUPABASE_URL` and `VITE_SUPABASE_ANON_KEY` for your task database, plus the following for local development:
+
+```dotenv
+VITE_ENGINE_API_URL=http://localhost:8000
+VITE_ENGINE_API_KEY=local-dev-only
+```
+
+From `frontend/`, run `npm ci` and `npm run dev`. Sign in to supply the `X-Atlas-User` header. The API also requires `X-Atlas-Key` matching `ATLAS_SERVICE_KEY` for protected routes.
 
 Routes: `/import-plan` (4-file import), `/warehouse`, `/stages`, `/trims`, `/packing`, `/ageing`, `/tasks`, `/reports`.
 
-Frontend env (`frontend/.env`): `VITE_SUPABASE_URL`, `VITE_SUPABASE_ANON_KEY`, `VITE_ENGINE_API_URL` (Trims engine, e.g. `http://localhost:8000`), optional `VITE_ENGINE_API_KEY`.
-
-Backend (Trims engine): run from `Trims_automation/backend` with `python -m pytest -q` and `uvicorn app.main:app --reload`. Engine auth headers: `X-Atlas-User` (required), optional `X-Atlas-Key`.
-
 Supabase migrations (pending apply/verify): `backend/supabase/migrations/20261226090000_ppc_assignments.sql`, `20261226093000_ppc_notifications.sql`. Notifications are log-only when no provider is configured.
 
-Gates: backend `python -m pytest -q`; frontend `npm test` and `npm run build`.
+Tests: from `backend/` run `.\.venv\Scripts\python -m pytest -q`; from `frontend/` run `npm test` and `npm run build`.
+
 ## Stack
 
 - Frontend: Vite + React + TypeScript, Tailwind CSS v4, React Router, TanStack Query, Recharts
-- Backend: Supabase (Postgres + RLS, Auth, Realtime, Edge Functions in TypeScript)
+- Backend: Python/FastAPI and Supabase (Postgres + RLS, Auth, Realtime, Edge Functions in TypeScript)
 - Project ref: `cbilofenjsciqtxxmhhx`
 
 ## Workflow
@@ -211,4 +231,6 @@ the **People** page in the top bar instead of the Admin area.
 ## Deployment
 
 - Frontend: any static host (Vercel/Netlify) with the `VITE_*` env vars.
-- Backend: already Supabase; push migrations and functions with the CLI commands above.
+- API: use `backend/render.yaml` with `backend` as the Render service root. Set `FRONTEND_ORIGIN` and `ATLAS_SERVICE_KEY` on the server. Switching an existing service to this repository requires changing its Git source in Render.
+- Production: `VITE_*` values are public. Keep the service key out of the browser. Use a trusted gateway that verifies the signed-in user, replaces both Atlas headers and forwards requests to the API.
+- Supabase: push migrations and functions with the CLI commands above.

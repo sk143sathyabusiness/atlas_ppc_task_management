@@ -1,0 +1,11 @@
+fastapi
+uvicorn[standard]
+python-multipart
+httpx
+openpyxl
+python-docx
+pypdf
+pyxlsb
+python-calamine
+et_xmlfile
+pytest

@@ -28,6 +28,13 @@ dist-ssr
 .env.*
 !.env.example
 
+# Python backend and local workbook processing
+.venv/
+__pycache__/
+*.py[cod]
+.pytest_cache/
+backend/app/engine/private/
+
 # Local credentials (never commit)
 .secrets.local
 
