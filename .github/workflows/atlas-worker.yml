@@ -68,10 +68,14 @@ jobs:
         env:
           VITE_SUPABASE_URL: ${{ vars.VITE_SUPABASE_URL }}
           VITE_SUPABASE_ANON_KEY: ${{ secrets.VITE_SUPABASE_ANON_KEY }}
+          VITE_ENGINE_API_URL: ${{ vars.VITE_ENGINE_API_URL }}
+          VITE_ENGINE_API_KEY: ${{ secrets.VITE_ENGINE_API_KEY }}
           VITE_TZ: Asia/Kolkata
         run: |
           test -n "$VITE_SUPABASE_URL"
           test -n "$VITE_SUPABASE_ANON_KEY"
+          test -n "$VITE_ENGINE_API_URL"
+          test -n "$VITE_ENGINE_API_KEY"
           version=$(curl --fail --silent --show-error -H "apikey: $VITE_SUPABASE_ANON_KEY" "$VITE_SUPABASE_URL/rest/v1/rpc/production_schema_version")
           test "$version" = 20261225
           npm run build

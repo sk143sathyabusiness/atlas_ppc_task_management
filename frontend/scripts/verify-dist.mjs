@@ -29,6 +29,17 @@ function walk(dir) {
 }
 walk(dist)
 
+// The engine API URL must be baked into the bundle at build time.
+// Without it BASE is '' and uploads POST to the Worker origin (405).
+if (asset) {
+  const bundle = readFileSync(join(dist, asset[0].replace(/^\//, '')), 'utf8')
+  if (!bundle.includes('trims-automation-api.onrender.com')) {
+    problems.push(
+      'built bundle is missing the engine API URL (VITE_ENGINE_API_URL was not set at build time)',
+    )
+  }
+}
+
 if (problems.length) {
   console.error('Refusing to deploy:\n - ' + problems.join('\n - '))
   process.exit(1)
