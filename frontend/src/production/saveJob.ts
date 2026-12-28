@@ -85,9 +85,10 @@ export async function startSaveJob(rows: SaveRow[], userId: string) {
 
   try {
     const keys = unique.map((r) => r.identity)
-    for (let i = 0; i < keys.length; i += 200) {
+    // Composite identities expand when URL-encoded in PostgREST's `in` filter.
+    for (let i = 0; i < keys.length; i += 25) {
       if (cancelFlag) break
-      const chunk = keys.slice(i, i + 200)
+      const chunk = keys.slice(i, i + 25)
       const { data, error: qErr } = await supabase
         .from('production_lines')
         .select('id, version, identity_key')
@@ -104,19 +105,13 @@ export async function startSaveJob(rows: SaveRow[], userId: string) {
       try {
         const ex = existing.get(c.identity)
         const data = {
+          ...c.article,
           buyer: c.buyer,
           po: c.po,
           identity: c.identity,
           ordered: c.quantity,
-          pp: c.planned_start,
-          ex: c.planned_end,
-          designNo: c.article.designNo,
-          design: c.article.design,
-          article: c.article.article,
-          product: c.article.product,
-          size: c.article.size,
-          colour: c.article.colour,
-          process: c.article.process,
+          pp: c.article.pp,
+          ex: c.article.ex,
         }
         const cmd = ex
           ? { request: crypto.randomUUID(), op: 'import', line: ex.id, version: ex.version, note: 'reimport from meeting file', data, identity: c.identity }

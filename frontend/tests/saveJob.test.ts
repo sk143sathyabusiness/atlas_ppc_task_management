@@ -64,6 +64,13 @@ describe('saveJob', () => {
     expect(job.failed).toEqual(['P1: boom'])
   })
 
+  it('preserves imported production balances and PP date separately from planned task start', async () => {
+    const order = row('P2')
+    Object.assign(order.article, { warehouse: 8, issued: 7, packed: 5, pp: '2026-12-11' })
+    await startSaveJob([order], 'u1')
+    expect(calls.rpc.mock.calls[0][1].cmd.data).toMatchObject({ warehouse: 8, issued: 7, packed: 5, pp: '2026-12-11' })
+  })
+
   it('stops when cancelled and marks the job cancelled', async () => {
     calls.rpc.mockImplementation(async () => {
       cancelSaveJob()
