@@ -27,6 +27,51 @@ async function signIn(page: Page, path: string) {
   await expect(page).not.toHaveURL(/\/login/)
 }
 
+test('replacing the plan updates the workspace even when navigating during refresh', async ({page}) => {
+  const errors: string[] = []
+  page.on('pageerror', e => errors.push(e.message))
+  page.on('console', msg => { if (msg.type() === 'error') errors.push(msg.text()) })
+  const sources = Object.fromEntries(['meeting','bom','master','plan'].map(role => [role, {
+    role, source_kind: 'upload', original_name: `${role}.xlsx`, has_document: true, last_synced: new Date().toISOString(),
+  }]))
+  let po = 'OLD-42'
+  let resume!: () => void
+  const pending = new Promise<void>(resolve => { resume = resolve })
+  await page.route('**/rest/v1/departments*', route => route.fulfill({ json: [{id:'d1', name:'Cutting', code:'CUT', daily_capacity_units:100, is_assignable:true}] }))
+  await page.route('**/api/**', async route => {
+    const path = new URL(route.request().url()).pathname
+    const snapshot = {version:[po,'bom','master','plan'], as_of:'2026-12-27'}
+    if (path === '/api/upload') return route.fulfill({json:sources.meeting})
+    if (path === '/api/sources/status') return route.fulfill({json:sources})
+    if (path === '/api/trims/refresh') return route.fulfill({json:{job_id:'second'}})
+    if (path === '/api/trims/status') {
+      await pending
+      po = 'NEW-99'
+      return route.fulfill({json:{...snapshot,version:[po,'bom','master','plan'], data_available:true}})
+    }
+    if (path === '/api/trims/articles') return route.fulfill({json:{...snapshot,articles:[{
+      id:po, po, buyer:'Atlas', article:'Sheet', ordered:25, packed:8, warnings:[], pp:'2026-12-14', ex:'2027-01-01',
+    }]}})
+    return route.fulfill({json:[]})
+  })
+  await signIn(page, '/import-plan')
+  await expect(page.getByText('4/4 sources connected',{exact:false})).toBeVisible()
+  const checking = page.waitForRequest('**/api/trims/status')
+  await page.locator('input[type=file]').first().setInputFiles({ name:'replacement.xlsx', mimeType:'application/octet-stream', buffer:Buffer.from('fixture') })
+  await checking
+  await page.locator('a[href="/"]').filter({hasText:'Dashboard'}).first().click()
+  resume()
+  for (const path of ['/', '/production','/tasks','/insights','/reports','/import-plan']) {
+    if (path !== '/') await page.locator(`a[href="${path}"]`).filter({visible:true}).first().click()
+    await expect(page).toHaveURL(new RegExp(path+'$'))
+    await expect(page.getByText(/NEW-99/).first()).toBeVisible({timeout:5000})
+    await expect(page.getByText(/OLD-42/)).toHaveCount(0)
+    expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true)
+  }
+  await expect(page.getByRole('button',{name:'Save all'})).toBeEnabled()
+  expect(errors).toEqual([])
+})
+
 async function expectFourFileImport(page: Page) {
   await expect(page).toHaveURL(/\/import-plan\/?$/, { timeout: 3000 })
   await expect(page.locator('input[type=file]')).toHaveCount(4)

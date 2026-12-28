@@ -35,6 +35,15 @@ function mount(page: React.ReactNode) {
   render(<MemoryRouter><QueryClientProvider client={client}>{page}</QueryClientProvider></MemoryRouter>)
 }
 
+it('defaults assignments to the current plan and keeps earlier work accessible', async () => {
+  vi.mocked(tasks.listAssignments).mockResolvedValue([draft, { ...draft, id:'t-old', article_id:'old', note:'Previous order' }])
+  mount(<TasksPage />)
+  expect(await screen.findByText('Linen 500')).toBeVisible()
+  expect(screen.queryByText('Previous order')).toBeNull()
+  fireEvent.click(screen.getByRole('button', { name: 'Show all records' }))
+  expect(screen.getByText('Previous order')).toBeVisible()
+})
+
 it('finds an article beyond the first 500 and saves its ETA before release', async () => {
   vi.mocked(tasks.listAssignments).mockResolvedValue([])
   vi.mocked(tasks.saveAssignment).mockImplementation(async () => {

@@ -12,8 +12,12 @@ export function TasksPage() {
   const [department, setDepartment] = useState('')
   const [search, setSearch] = useState('')
   const [offset, setOffset] = useState(0)
+  const [showAll, setShowAll] = useState(false)
   const selected = desk.manager ? status : 'released'
-  const filtered = desk.tasks.filter(t => (!department || t.department === department) && (
+  // Default to the current plan; earlier records stay reachable behind an explicit toggle.
+  const planScoped = !!desk.live.data && !showAll
+  const filtered = desk.tasks.filter(t => (!planScoped || desk.articleMap.has(t.article_id)) &&
+    (!department || t.department === department) && (
     matchesArticle(desk.articleMap.get(t.article_id), search) ||
     [t.assignee_name,t.article_id,t.department,t.factory,t.location,t.note].join(' ').toLowerCase().includes(search.toLowerCase().trim())))
   const rows = filtered.filter(t => t.status === selected)
@@ -40,6 +44,9 @@ export function TasksPage() {
             <select aria-label="Filter by department" className="field min-h-11 capitalize sm:w-auto" value={department} onChange={e => {setDepartment(e.target.value); setOffset(0)}}>
               <option value="">All departments</option>{departments.map(d => <option key={d}>{d}</option>)}
             </select>
+            <button className="btn btn-ghost min-h-11 sm:w-auto" aria-pressed={showAll} onClick={() => { setShowAll(v => !v); setOffset(0) }}>
+              {showAll ? 'Current plan only' : 'Show all records'}
+            </button>
           </div>
         </div>
         <div className="hidden grid-cols-[1.6fr_1fr_1fr_1fr_6rem] gap-4 bg-stone-50 px-5 py-3 text-xs font-semibold text-stone-600 lg:grid">
