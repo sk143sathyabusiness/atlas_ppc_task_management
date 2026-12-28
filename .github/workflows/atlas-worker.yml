@@ -25,11 +25,26 @@ jobs:
       run:
         working-directory: frontend
     steps:
-      - uses: actions/checkout@v4
-        with:
-          ref: main
-          fetch-depth: 0
-          persist-credentials: false
+      # actions/checkout initializes a SHA-1 repo, but this repository uses
+      # SHA-256 object format, so checkout fails with "mismatched algorithms"
+      # and "couldn't find remote ref". Fetch manually with a SHA-256 repo.
+      - name: Checkout (SHA-256)
+        working-directory: .
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          auth=$(printf 'x-access-token:%s' "$GH_TOKEN" | base64 -w0)
+          rm -rf "${GITHUB_WORKSPACE:?}"
+          mkdir -p "$GITHUB_WORKSPACE"
+          cd "$GITHUB_WORKSPACE"
+          git init --object-format=sha256
+          git remote add origin "https://github.com/${GITHUB_REPOSITORY}.git"
+          git -c http.extraheader="AUTHORIZATION: basic ${auth}" \
+            -c protocol.version=2 fetch --depth=1 origin \
+            "+${GITHUB_SHA}:refs/remotes/origin/main"
+          git checkout -B main FETCH_HEAD
+          git rev-parse HEAD
       - uses: actions/setup-node@v4
         with:
           node-version: 24
