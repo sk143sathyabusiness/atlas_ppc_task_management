@@ -136,6 +136,32 @@ describe('live engine snapshots', () => {
     expect(getLiveState().error).toMatch(/snapshot|version|refresh/i)
   })
 
+  it('removes the previous plan during replacement and never republishes it after a failed refresh', async () => {
+    ensureLiveStarted()
+    await vi.advanceTimersByTimeAsync(0)
+    expect(getLiveState().data?.articles[0].po).toBe('PO-42')
+    status.mockResolvedValueOnce(Response.json({ ...ready, error: 'Bad workbook' }))
+    const replacing = refreshLiveNow()
+    expect(getLiveState().data).toBeNull()
+    await replacing
+    await vi.advanceTimersByTimeAsync(60_000)
+    expect(getLiveState().data).toBeNull()
+    expect(getLiveState().error).toContain('Bad workbook')
+  })
+
+  it('rejects a previous version on passive retry after a same-day replacement', async () => {
+    ensureLiveStarted()
+    await vi.advanceTimersByTimeAsync(0)
+    const version = ['new', 'b', 't', 'p']
+    status.mockResolvedValueOnce(Response.json({ ...ready, version }))
+    await refreshLiveNow()
+    await vi.advanceTimersByTimeAsync(60_000)
+    expect(getLiveState().data).toBeNull()
+    readArticles.mockImplementation(async () => Response.json({ ...articles, version, articles: [{ po: 'PO-99' }] }))
+    await vi.advanceTimersByTimeAsync(60_000)
+    expect(getLiveState().data?.articles[0].po).toBe('PO-99')
+  })
+
   it('recovers a failed article read on a passive retry without another rebuild', async () => {
     ensureLiveStarted()
     await vi.advanceTimersByTimeAsync(0)

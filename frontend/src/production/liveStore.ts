@@ -15,6 +15,7 @@ let started = false
 let generation = 0
 let activeRefresh: { manual: boolean; queued: boolean; done: Promise<void> } | null = null
 let refreshError = ''
+let pendingSnapshot: TrimsStatus | undefined
 const coreRoles = ['meeting', 'bom', 'master', 'plan'] as const
 
 let current: Payload = { snap, data, statuses, error, loading }
@@ -44,6 +45,8 @@ async function poll(mode: 'passive' | 'manual' | 'change', previous?: Promise<vo
   clear()
   if (rebuilding) {
     snap = reduceLive(snap, { type: 'manual_refresh' })
+    data = null
+    pendingSnapshot = undefined
     prevVersion = null
     error = refreshError = ''
   }
@@ -72,16 +75,20 @@ async function poll(mode: 'passive' | 'manual' | 'change', previous?: Promise<vo
       }
       const snapshot = await rebuild(run)
       if (run !== generation) return
+      pendingSnapshot = snapshot
       rebuilding = false
       articles = await fetchArticles()
-      if (snapshot && (snapshot.as_of !== articles.as_of || JSON.stringify(snapshot.version) !== JSON.stringify(articles.version))) {
-        throw new Error('The article snapshot changed during refresh. Please try again.')
-      }
     }
     if (run !== generation) return
+    statuses = st
+    if (refreshError) throw new Error(refreshError)
+    // A retry after a failed read must still match the rebuild, even on the same day.
+    if (pendingSnapshot && (pendingSnapshot.as_of !== articles.as_of || JSON.stringify(pendingSnapshot.version) !== JSON.stringify(articles.version))) {
+      throw new Error('The article snapshot changed during refresh. Please try again.')
+    }
+    pendingSnapshot = undefined
     const version = articles.version ?? null
-    // Reading cached articles does not establish that a failed rebuild succeeded.
-    statuses = st; data = articles; error = refreshError
+    data = articles; error = ''
     snap = reduceLive(snap, { type: 'succeed', now: Date.now() })
     snap = reduceLive(snap, { type: 'tick', statuses: st, version, prevVersion, now: Date.now() })
     prevVersion = version
@@ -133,6 +140,7 @@ export function subscribeLive(listener: Listener) {
     started = false
     generation++
     activeRefresh = null
+    pendingSnapshot = undefined
     data = statuses = prevVersion = null
     loading = false
     error = refreshError = ''

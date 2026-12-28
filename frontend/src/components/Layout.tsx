@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { Link, NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom'
 import { useProfile } from '../hooks/useProfile'
+import { subscribeLive } from '../production/liveStore'
 import { useMyPermissions } from '../hooks/usePermissions'
 import { useTasks } from '../hooks/useTasks'
 import { useDailyPopup } from '../hooks/useDailyPopup'
@@ -227,6 +228,8 @@ function CommandPalette({ open, onClose }: { open: boolean; onClose: () => void 
 
 export function Layout() {
   const { data: profile } = useProfile()
+  // Keep the current user's refresh alive across workspace route changes.
+  useEffect(() => subscribeLive(() => {}), [])
   const { data: tasks } = useTasks()
   const incomplete = (tasks ?? []).filter((t) => t.status !== 'completed' && t.status !== 'cancelled')
   const popup = useDailyPopup(incomplete)
