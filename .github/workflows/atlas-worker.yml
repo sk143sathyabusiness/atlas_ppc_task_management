@@ -2,7 +2,7 @@ name: Atlas Tasks Worker
 on:
   push:
     branches: [main]
-    paths: ['frontend/**', '.github/workflows/atlas-worker.yml']
+    paths: ['frontend/**', 'backend/**', '.github/workflows/atlas-worker.yml']
   workflow_dispatch:
 permissions:
   contents: read

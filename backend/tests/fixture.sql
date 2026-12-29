@@ -9,6 +9,23 @@ create schema auth;
 create table auth.users(id uuid primary key,email text,encrypted_password text,raw_user_meta_data jsonb);
 create function auth.uid() returns uuid language sql stable as $$select current_setting('atlas.test_user',true)::uuid$$;
 grant usage on schema auth to authenticated;
+create schema storage;
+create table storage.buckets (
+  id text primary key,
+  name text not null unique,
+  owner uuid,
+  created_at timestamptz default now(),
+  updated_at timestamptz default now(),
+  public boolean default false,
+  avif_autodetection boolean default false,
+  file_size_limit bigint,
+  allowed_mime_types text[],
+  owner_id text,
+  type text not null default 'STANDARD',
+  versioning_status text not null default 'DISABLED',
+  lifecycle_configuration jsonb,
+  lifecycle_configuration_generation uuid
+);
 create publication supabase_realtime;
 \ir ../supabase/migrations/20261216080000_init.sql
 \ir ../supabase/migrations/20261216080100_seed_escalation_rules.sql
@@ -36,4 +53,5 @@ create publication supabase_realtime;
 \ir ../supabase/migrations/20261229090000_security_hardening.sql
 \ir ../supabase/migrations/20261230090000_ppc_notification_delivery.sql
 \ir ../supabase/migrations/20261230095000_atlas_source_snapshots.sql
+\ir ../supabase/migrations/20261230100000_atlas_source_storage.sql
 \ir production.sql

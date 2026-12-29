@@ -98,14 +98,27 @@ def test_reloading_same_role_keeps_both_owners():
 
 def test_supabase_scopes_conflicts_queries_and_returned_rows():
     rows = []
+    objects = {}
 
     def handle(request):
+        if request.url.path.startswith('/storage/v1/object/'):
+            path = request.url.path
+            if request.method == 'POST':
+                objects[path] = request.content
+                return httpx.Response(200)
+            assert request.method == 'GET'
+            return httpx.Response(200, content=objects[path])
         if request.method == 'POST':
             assert request.url.params['on_conflict'] == 'user_id,role'
-            rows.append(json.loads(request.content))
-            assert rows[0]['user_id'] == 'alice'
+            payload = json.loads(request.content)
+            assert payload['user_id'] == 'alice'
+            assert payload['data'] is None
+            assert '/meeting/' in payload['storage_path'] and payload['storage_path'].endswith('.bin')
+            rows.append(payload)
             return httpx.Response(201)
         assert request.url.params['user_id'] == 'eq.alice'
+        if request.url.params.get('select') == 'storage_path':
+            return httpx.Response(200, json=[])
         return httpx.Response(200, json=[*rows, {**rows[0], 'user_id': 'bob'}, {'role': 'plan'}])
 
     with httpx.Client(transport=httpx.MockTransport(handle)) as http:

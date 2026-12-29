@@ -21,7 +21,7 @@ $env:ATLAS_SERVICE_KEY = 'local-dev-only'   # optional: server-to-server / tests
 .\.venv\Scripts\python -m uvicorn app.main:app --reload
 ```
 
-Check `http://localhost:8000/api/health`. The API allows `http://localhost:5173` by default. Workbook snapshots persist in `public.atlas_source_snapshots` (migration `backend/supabase/migrations/20261230095000_atlas_source_snapshots.sql`; standalone copy at `backend/atlas_source_snapshots.sql`) when `SUPABASE_URL` and `SUPABASE_KEY` (server-only service-role key) are set on the API server.
+Check `http://localhost:8000/api/health`. The API allows `http://localhost:5173` by default. Snapshot metadata persists in `public.atlas_source_snapshots` (migration `backend/supabase/migrations/20261230095000_atlas_source_snapshots.sql`; standalone copy at `backend/atlas_source_snapshots.sql`) and uploaded workbook binaries persist in the private Supabase Storage bucket `atlas-source-snapshots` (migration `backend/supabase/migrations/20261230100000_atlas_source_storage.sql`) when `SUPABASE_URL` and `SUPABASE_KEY` (server-only service-role key) are set on the API server. Legacy rows with base64 `data` remain readable and are moved to Storage on the next upload.
 
 In a second terminal, set up `frontend/.env.local` with `VITE_SUPABASE_URL` and `VITE_SUPABASE_ANON_KEY` for your task database, plus:
 
@@ -33,7 +33,7 @@ From `frontend/`, run `npm ci` and `npm run dev`. The browser signs each engine 
 
 Routes: `/import-plan` (4-file import), `/warehouse`, `/stages`, `/trims`, `/packing`, `/ageing`, `/tasks`, `/reports`.
 
-Supabase migrations applied through `20261230095000_atlas_source_snapshots.sql` (PPC assignments, notifications, ETA, month-week report, security hardening, alert delivery, workbook snapshot persistence). Client alerts are queued in `ppc_notifications` and delivered by `ppc-notify-cron`; when no SMTP provider is configured the worker skips delivery and leaves rows queued.
+Supabase migrations applied through `20261230100000_atlas_source_storage.sql` (PPC assignments, notifications, ETA, month-week report, security hardening, alert delivery, workbook snapshot persistence, snapshot object storage). Client alerts are queued in `ppc_notifications` and delivered by `ppc-notify-cron`; when no SMTP provider is configured the worker skips delivery and leaves rows queued.
 
 Tests: from `backend/` run `.\.venv\Scripts\python -m pytest -q`; from `frontend/` run `npm test` and `npm run build`.
 
