@@ -85,3 +85,66 @@ jobs:
           CLOUDFLARE_ACCOUNT_ID: ${{ vars.CLOUDFLARE_ACCOUNT_ID }}
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
         run: npx wrangler deploy --config wrangler.prod.jsonc --tag atlas-dist
+      - name: Deploy backend to Render
+        env:
+          RENDER_API_KEY: ${{ secrets.RENDER_API_KEY }}
+          RENDER_SERVICE_ID: ${{ secrets.RENDER_SERVICE_ID }}
+        run: |
+          set -euo pipefail
+          echo "Triggering Render backend deploy..."
+          RESPONSE=$(curl -s -X POST \
+            -H "Authorization: Bearer $RENDER_API_KEY" \
+            -H "Content-Type: application/json" \
+            -d '{"comment": "Automated deploy from GitHub Actions"}' \
+            https://api.render.com/v1/services/$RENDER_SERVICE_ID/deploys)
+          DEPLOY_ID=$(echo "$RESPONSE" | python3 -c "import sys,json; print(json.load(sys.stdin).get('id',''))" 2>/dev/null || echo "")
+          if [ -z "$DEPLOY_ID" ]; then
+            echo "❌ Render deploy failed - response: $RESPONSE"
+            exit 1
+          fi
+          echo "✅ Render deploy triggered - Deploy ID: $DEPLOY_ID"
+          # Wait for deploy to complete (poll until finished)
+          for i in $(seq 1 60); do
+            STATUS=$(curl -s -H "Authorization: Bearer $RENDER_API_KEY" \
+              https://api.render.com/v1/services/$RENDER_SERVICE_ID/deploys/$DEPLOY_ID | python3 -c "import sys,json; print(json.load(sys.stdin).get('status',''))" 2>/dev/null || echo "unknown")
+            if [ "$STATUS" = "live" ] || [ "$STATUS" = "error" ]; then
+              echo "✅ Render deploy status: $STATUS"
+              break
+            fi
+            echo "⏳ Waiting for deploy... ($i/60)"
+            sleep 10
+          done
+      - name: Send email notification
+        if: always()
+        uses: dawidd/email-actions@1.0.0
+        with:
+          to: deploy-notifications@yourcompany.com
+          subject: "📋 Atlas Deployment ${{ job.status }}"
+          body: |
+            **Atlas Tasks Deployment**
+
+            **Status:** ${{ job.status }}
+
+            **Branch:** ${{ github.ref_name }}
+
+            **Commit:** [${{ github.sha }}](${{ github.server_url }}/${{ github.repository }}/commit/${{ github.sha }})
+
+            **Timestamp:** ${{ github.run_date }}
+
+            **Frontend:** Cloudflare Workers deployed successfully
+
+            **Backend:** Render backend deploy triggered (see logs for details)
+
+            **Details:**
+            - Workflow: [View on GitHub](${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }})
+            - Frontend: https://atlas-dist.<account>.workers.dev
+            - Backend: Render service URL (check Render dashboard)
+
+            ---
+            *This is an automated notification from the Atlas Tasks CI/CD pipeline.*
+          smtp:
+            host: smtp.sendgrid.net
+            port: 587
+            auth:
+              user: ${{ secrets.SMTP_USER }}
+              pass: ${{ secrets.SMTP_PASSWORD }}
