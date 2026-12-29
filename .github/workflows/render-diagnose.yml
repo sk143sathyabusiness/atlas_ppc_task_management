@@ -1,0 +1,87 @@
+﻿name: Render Diagnose
+on:
+  workflow_dispatch:
+jobs:
+  diagnose:
+    runs-on: ubuntu-latest
+    environment: production
+    steps:
+      - name: Inspect Render env fingerprints and recent 503 logs
+        env:
+          RENDER_API_KEY: ${{ secrets.RENDER_API_KEY }}
+          RENDER_SERVICE_ID: ${{ secrets.RENDER_SERVICE_ID }}
+          SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
+          VITE_SUPABASE_ANON_KEY: ${{ secrets.VITE_SUPABASE_ANON_KEY }}
+        run: |
+          set -euo pipefail
+          curl -sS -H "Authorization: Bearer $RENDER_API_KEY" \
+            "https://api.render.com/v1/services/$RENDER_SERVICE_ID" -o /tmp/service.json
+          OWNER_ID=$(python3 - <<'PY'
+          import json
+          d = json.load(open('/tmp/service.json'))
+          print(d.get('ownerId') or (d.get('owner') or {}).get('id') or '')
+          PY
+          )
+          echo "owner_id_present=$([ -n "$OWNER_ID" ] && echo yes || echo no)"
+          python3 - <<'PY'
+          import json
+          d = json.load(open('/tmp/service.json'))
+          print('service:', {k: d.get(k) for k in ('id','name','branch','repo','suspended','autoDeploy')})
+          PY
+          curl -sS -H "Authorization: Bearer $RENDER_API_KEY" \
+            "https://api.render.com/v1/services/$RENDER_SERVICE_ID/env-vars?limit=100" -o /tmp/env.json
+          python3 - <<'PY'
+          import json, hashlib, os
+          data = json.load(open('/tmp/env.json'))
+          items = data if isinstance(data, list) else data.get('items', [])
+          expected = {
+              'SUPABASE_KEY': os.environ.get('SUPABASE_SERVICE_ROLE_KEY', ''),
+              'VITE_SUPABASE_ANON_KEY': os.environ.get('VITE_SUPABASE_ANON_KEY', ''),
+          }
+          def fp(v): return hashlib.sha256(v.encode()).hexdigest()[:12]
+          for it in items:
+              ev = it.get('envVar', it) if isinstance(it, dict) else {}
+              k = ev.get('key')
+              v = str(ev.get('value', ''))
+              if k in ('SUPABASE_URL',):
+                  print(f'{k}={v!r}')
+              elif k in ('SUPABASE_KEY', 'VITE_SUPABASE_ANON_KEY'):
+                  print(f'{k} len={len(v)} sha={fp(v)} matches_github={v == expected.get(k, "")}')
+              else:
+                  print(f'{k} present len={len(v)}')
+          PY
+          START=$(date -u -d '2 hours ago' +%Y-%m-%dT%H:%M:%SZ)
+          END=$(date -u +%Y-%m-%dT%H:%M:%SZ)
+          curl -sS -G -H "Authorization: Bearer $RENDER_API_KEY" \
+            --data-urlencode "ownerId=$OWNER_ID" \
+            --data-urlencode "resource=$RENDER_SERVICE_ID" \
+            --data-urlencode "startTime=$START" \
+            --data-urlencode "endTime=$END" \
+            --data-urlencode "limit=100" \
+            --data-urlencode "direction=backward" \
+            "https://api.render.com/v1/logs" -o /tmp/logs.json
+          python3 - <<'PY'
+          import json
+          try:
+              data = json.load(open('/tmp/logs.json'))
+          except Exception as exc:
+              print('logs parse error:', exc)
+              print(open('/tmp/logs.json').read()[:1000])
+              raise SystemExit(0)
+          if isinstance(data, dict) and data.get('message'):
+              print('logs error:', data)
+              raise SystemExit(0)
+          logs = data.get('logs', []) if isinstance(data, dict) else data
+          print('log_count=', len(logs))
+          for entry in logs:
+              labels = {x.get('name'): x.get('value') for x in entry.get('labels', []) if isinstance(x, dict)}
+              msg = str(entry.get('message', ''))
+              interesting = (
+                  'Warning:' in msg or 'Could not' in msg or '503' in msg or
+                  '/api/upload' in str(labels) or '/api/upload' in msg or
+                  str(labels.get('statusCode', '')).startswith('503') or
+                  labels.get('type') == 'app'
+              )
+              if interesting:
+                  print(f"[{entry.get('timestamp')}] type={labels.get('type')} status={labels.get('statusCode')} method={labels.get('method')} path={labels.get('path')} :: {msg[:1200]}")
+          PY
