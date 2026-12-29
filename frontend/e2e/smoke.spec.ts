@@ -1,22 +1,24 @@
 import { expect, test } from '@playwright/test'
 import { createClient } from '@supabase/supabase-js'
-import { readFileSync } from 'node:fs'
+import { existsSync, readFileSync } from 'node:fs'
 
-// Reads the public Supabase config from .env; the service key must be
-// supplied via SUPABASE_SERVICE_KEY (never committed).
-function envFromFile(key: string): string {
+// Prefer process env (CI/test shells); fall back to frontend/.env when present.
+// The service key must be supplied via SUPABASE_SERVICE_KEY (never committed).
+function envValue(key: string): string {
+  const fromEnv = process.env[key]
+  if (fromEnv) return fromEnv
+  if (!existsSync('.env')) return ''
   const content = readFileSync('.env', 'utf8')
   const line = content.split(/\r?\n/).find((l) => l.startsWith(`${key}=`))
-  if (!line) throw new Error(`${key} missing from .env`)
-  return line.slice(key.length + 1).trim()
+  return line ? line.slice(key.length + 1).trim() : ''
 }
 
-const url = envFromFile('VITE_SUPABASE_URL')
-const anon = envFromFile('VITE_SUPABASE_ANON_KEY')
+const url = envValue('VITE_SUPABASE_URL')
+const anon = envValue('VITE_SUPABASE_ANON_KEY')
 const service = process.env.SUPABASE_SERVICE_KEY
-const projectRef = new URL(url).hostname.split('.')[0]
+const projectRef = url ? new URL(url).hostname.split('.')[0] : ''
 
-test.skip(!service, 'SUPABASE_SERVICE_KEY not set')
+test.skip(!service || !url || !anon, 'SUPABASE_SERVICE_KEY and Supabase config not set')
 
 test('login page renders the sign-in options', async ({ page }) => {
   await page.goto('/')
