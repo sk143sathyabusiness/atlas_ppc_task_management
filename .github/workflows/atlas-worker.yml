@@ -25,9 +25,6 @@ jobs:
       run:
         working-directory: frontend
     steps:
-      # actions/checkout initializes a SHA-1 repo, but this repository uses
-      # SHA-256 object format, so checkout fails with "mismatched algorithms"
-      # and "couldn't find remote ref". Fetch manually with a SHA-256 repo.
       - name: Checkout (SHA-256)
         working-directory: .
         env:
