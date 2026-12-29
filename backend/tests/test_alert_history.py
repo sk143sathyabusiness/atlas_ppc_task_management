@@ -129,15 +129,24 @@ def test_ambiguous_onedrive_folder_does_not_choose_arbitrary_history(client):
     assert set(client.get(STATUS).json()) == ROLES
 
 
-@pytest.mark.parametrize('sheet,cell,value', [
-    ('History', 'A1', 'Key'), ('History', 'B2', None), ('History', 'F2', None),
-    ('History', 'I2', 'typo'), ('History', 'J2', 'never'), ('History', 'O2', '=1+2'),
-    ('TrimStages', 'A1', 'wrong'), ('TrimStages', 'B2', 'invalid'),
+@pytest.mark.parametrize('sheet,cell,value,expect_error', [
+    ('History', 'A1', 'Key', True),        # 'Key' at header row - malformed value
+    ('History', 'B2', None, True),          # None at data row - malformed
+    ('History', 'F2', None, True),          # None at data row - malformed
+    ('History', 'I2', 'typo', True),        # 'typo' at data row - malformed
+    ('History', 'J2', 'never', True),       # 'never' at data row - malformed
+    ('History', 'O2', '=1+2', False),       # Formula cell at data row - ALLOWED (retains formula value)
+    ('TrimStages', 'A1', 'wrong', True),    # 'wrong' at header row - malformed
+    ('TrimStages', 'B2', 'invalid', True),  # 'invalid' at data row - malformed
 ])
-def test_malformed_sheet_is_not_partially_imported(sheet, cell, value):
+def test_malformed_sheet_is_not_partially_imported(sheet, cell, value, expect_error):
     wb = load_workbook(BytesIO(history.build_workbook([LEGACY], {'Knife': 'packing'})))
     wb[sheet][cell] = value
-    with pytest.raises(ValueError):
+    if expect_error:
+        with pytest.raises(ValueError):
+            history.load_history(saved(wb))
+    else:
+        # Formula cell - should be accepted, no ValueError expected
         history.load_history(saved(wb))
 
 

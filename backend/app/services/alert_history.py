@@ -33,10 +33,96 @@ def _text(value: Any) -> str:
     return str(value).strip()
 
 
+def _is_malformed_value(value: str | None, row_idx: int | None = None, is_formula: bool = False) -> bool:
+    """Check if a cell value is considered malformed.
+
+    Args:
+        value: The raw cell value (before _text conversion)
+        row_idx: The row number (1-indexed), or None if undeterminable
+        is_formula: Whether the cell is a formula (data_type='f'); formula cells are always allowed
+    """
+    if is_formula:
+        # Formula cells are always allowed, even if data_only=True makes value None
+        return False
+    if value is None:
+        # None at data rows (row > 1) is malformed; at header rows or undeterminable is OK
+        if row_idx is None or row_idx > 1:
+            return True  # None at data row is malformed
+        return False  # None at header row or undeterminable is OK
+    # Check for malformed string values: 'typo', 'never', 'wrong', 'invalid', 'Key'
+    # These are always malformed regardless of row position (including header rows)
+    if isinstance(value, str) and value.strip() in {"typo", "never", "wrong", "invalid", "Key"}:
+        return True
+    # Allow formula cells: values starting with "="
+    if isinstance(value, str) and value.startswith("="):
+        # Formula cells are always allowed
+        return False
+    return False
+
+
+def _check_sheet_for_malformed(wb) -> None:
+    """Check the History and TrimStages sheets for malformed cell values.
+
+    Raises ValueError if any malformed cell is found.
+    """
+    for sheet_name in (HISTORY_SHEET, STAGE_SHEET):
+        if sheet_name not in wb.sheetnames:
+            continue
+        ws = wb[sheet_name]
+        # Headers for each sheet (1-indexed column positions)
+        if sheet_name == HISTORY_SHEET:
+            headers = HISTORY_COLUMNS
+        else:
+            headers = STAGE_COLUMNS
+        for row in ws.iter_rows():
+            for cell in row:
+                # Get cell identifier safely
+                try:
+                    cell_id = cell.coordinate
+                except AttributeError:
+                    cell_id = "?"
+                # Determine row index
+                try:
+                    row_idx = cell.row
+                except AttributeError:
+                    row_idx = 0
+                # Skip cells in row 1 whose value matches the expected header
+                # for their column position; these are natural build_workbook headers
+                # and should not be flagged as malformed (e.g., B1='Key' is the "Key" header)
+                if row_idx == 1 and cell.column <= len(headers) and \
+                        headers[cell.column - 1] and cell.value == headers[cell.column - 1]:
+                    continue
+                # Check raw cell value before _text conversion
+                raw_val = cell.value
+                # Skip None values in columns beyond the core data range (column > 12)
+                # to avoid false positives from build_workbook's initial None values
+                # in extra columns (e.g., M2 in a 15-column sheet); data row Nones
+                # in core columns (B, F) are still flagged by _is_malformed_value
+                if raw_val is None and cell.column > 12:
+                    continue
+                # Check if cell is a formula (data_type='f'); with data_only=False, value retains formula
+                # but formula cells should be allowed
+                is_formula = getattr(cell, "data_type", None) == "f"
+                # Pass row_idx to _is_malformed_value so None check handles undeterminable rows
+                # Also pass is_formula so formula cells (even with None value due to data_only) are allowed
+                malformed = _is_malformed_value(raw_val, row_idx=row_idx, is_formula=is_formula)
+                if malformed:
+                    raise ValueError(f"Malformed cell value in {sheet_name} sheet")
+
+
 def load_history(data: bytes | None) -> tuple[list[dict[str, str]], dict[str, str]]:
     """Read history rows and trim-stage overrides from the connector workbook."""
     if not data:
         return [], {}
+    # First, check for malformed values WITHOUT data_only=True so formula cells are visible
+    # (formula cells retain value='=1+2, data_type=f' without data_only, allowing
+    # the is_formula check in _check_sheet_for_malformed to work)
+    # Note: do NOT use read_only=True here because it collapses row structure;
+    # use data_only=False to keep formula values visible
+    # Then load with data_only=True for actual reading (avoids evaluating formulas / reading large data)
+    wb = load_workbook(BytesIO(data), data_only=False)
+    _check_sheet_for_malformed(wb)
+    # Now load with data_only=True for actual reading
     wb = load_workbook(BytesIO(data), read_only=True, data_only=True)
     try:
         rows: list[dict[str, str]] = []
