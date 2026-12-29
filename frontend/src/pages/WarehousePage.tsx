@@ -30,13 +30,13 @@ export function WarehousePage() {
   return (
     <div className="mx-auto max-w-7xl px-4 py-6 sm:px-6">
       <div className="mb-4"><LiveBanner state={live.state} staleUpstream={live.staleUpstream} retryCount={live.retryCount} paused={live.paused} onRefresh={() => void live.manualRefresh()} intervalMs={live.intervalMs} onIntervalChange={live.setIntervalMs} /></div>
-      <div className="flex items-end justify-between gap-4 border-b border-neutral-200 pb-5">
+      <div className="flex flex-col items-start gap-4 border-b border-neutral-200 pb-5 sm:flex-row sm:items-end sm:justify-between">
         <div>
           <p className="text-[11px] font-semibold uppercase tracking-[0.18em] text-neutral-500">Warehouse</p>
-          <h1 className="mt-2 text-3xl font-semibold tracking-tight text-neutral-950">Warehouse reconciliation</h1>
+          <h1 className="mt-2 text-2xl font-semibold tracking-tight text-neutral-950 sm:text-3xl">Warehouse reconciliation</h1>
           <p className="mt-2 max-w-2xl text-sm leading-6 text-neutral-600">Compare warehouse quantity against packed quantity from the meeting file. Read-only.</p>
         </div>
-        <span className="flex flex-col items-end gap-1 text-sm font-medium text-neutral-700"><Link to="/po-tracker?focus=wh" className="underline underline-offset-4">Open PO tracker (WH + fabric)</Link><Link to="/import-plan" className="underline underline-offset-4">Import plan</Link></span>
+        <span className="flex shrink-0 flex-col items-start gap-1 text-sm font-medium text-neutral-700 sm:items-end"><Link to="/po-tracker?focus=wh" className="underline underline-offset-4">Open PO tracker (WH + fabric)</Link><Link to="/import-plan" className="underline underline-offset-4">Import plan</Link></span>
       </div>
 
       {error ? <div className="mt-4 rounded-lg border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-800">{error}</div> : null}

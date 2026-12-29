@@ -80,7 +80,7 @@ export function DepartmentStatus() {
           </div>
           <div className="mt-1.5 flex items-center justify-between text-[10px] text-stone-400">
             <span className={`chip px-1.5 py-px text-[9px] ${r.tone.chip}`}>{r.tone.label}</span>
-            <span className="tabular-nums">{r.dept.daily_capacity_units.toLocaleString('en-IN')} u/day</span>
+            <span className="tabular-nums">{(r.dept.daily_capacity_units ?? 0).toLocaleString('en-IN')} u/day</span>
           </div>
         </div>
       ))}

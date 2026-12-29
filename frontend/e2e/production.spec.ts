@@ -1,5 +1,17 @@
 import { test,expect } from '@playwright/test'
+import { existsSync, readFileSync } from 'node:fs'
 import * as XLSX from 'xlsx'
+
+// Match the storage key supabase-js derives from the URL the dev server was
+// started with (process env wins; otherwise fall back to frontend/.env).
+function supabaseProjectRef(): string {
+  let url = process.env.VITE_SUPABASE_URL
+  if (!url && existsSync('.env')) {
+    const line = readFileSync('.env', 'utf8').split(/\r?\n/).find(l => l.startsWith('VITE_SUPABASE_URL='))
+    url = line?.slice('VITE_SUPABASE_URL='.length).trim()
+  }
+  try { return new URL(url ?? 'http://localhost:54321').hostname.split('.')[0] } catch { return 'localhost' }
+}
 
 for(const width of [1280,390]) test(`production preview and release at ${width}`,async({page})=>{
   const errors:string[]=[]
@@ -8,7 +20,8 @@ for(const width of [1280,390]) test(`production preview and release at ${width}`
   page.on('console',msg=>{if(msg.type()==='error') errors.push(msg.text())})
   await page.setViewportSize({width,height:850})
   const user={id:'ppc',role:'master_admin',status:'approved',email:'test@atlas.com',full_name:'Test planner'}
-  await page.addInitScript(user=>localStorage.setItem('sb-localhost-auth-token',JSON.stringify({user,access_token:'synthetic',refresh_token:'synthetic',expires_at:Date.now()/1000+3600,token_type:'bearer'})),user)
+  const storageKey=`sb-${supabaseProjectRef()}-auth-token`
+  await page.addInitScript(([key,user])=>localStorage.setItem(key,JSON.stringify({user,access_token:'synthetic',refresh_token:'synthetic',expires_at:Date.now()/1000+3600,token_type:'bearer'})),[storageKey,user] as const)
   const lines:unknown[]=[]
   const writes:Record<string,unknown>[]=[]
   await page.route('**/rest/v1/**',async route=>{

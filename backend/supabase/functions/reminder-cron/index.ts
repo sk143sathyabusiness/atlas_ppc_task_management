@@ -7,21 +7,21 @@ import { json, isServiceRole } from '../_shared/http.ts'
 // about every incomplete task once per user per task per day, until the
 // task's reported quantity is complete.
 Deno.serve(async (req) => {
-  if (!isServiceRole(req)) return json({ error: 'forbidden' }, 403)
+  if (!isServiceRole(req)) return json({ error: 'forbidden' }, 403, req)
   const admin = adminClient()
   const today = todayInTz()
   const todayKey = today.toISOString().slice(0, 10)
 
   const { data: cal } = await admin.from('working_calendar').select('date, is_workday')
-  if (!isWorkday(today, cal ?? [])) return json({ skipped: 'not a workday' })
+  if (!isWorkday(today, cal ?? [])) return json({ skipped: 'not a workday' }, 200, req)
 
   const { data: tasks } = await admin
     .from('tasks')
     .select('id, title, quantity, done, department_id, priority, planned_end')
     .in('status', ['pending', 'in_progress'])
-  if (!tasks?.length) return json({ reminders: 0 })
+  if (!tasks?.length) return json({ reminders: 0 }, 200, req)
 
-  const { data: profiles } = await admin.from('profiles').select('id, email, role, department_id')
+  const { data: profiles } = await admin.from('profiles').select('id, email, role, department_id').eq('status', 'approved')
   const startOfDay = new Date(`${todayKey}T00:00:00+05:30`)
   const { data: sentToday } = await admin
     .from('notifications')
@@ -55,5 +55,5 @@ Deno.serve(async (req) => {
     .update({ last_reminder_at: new Date().toISOString() })
     .in('id', tasks.map((t: { id: string }) => t.id))
 
-  return json({ date: todayKey, reminders })
+  return json({ date: todayKey, reminders }, 200, req)
 })

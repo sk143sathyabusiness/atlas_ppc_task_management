@@ -29,4 +29,10 @@ create publication supabase_realtime;
 \ir ../supabase/migrations/20261222100100_bulk_revoke_tasks.sql
 \ir ../supabase/migrations/20261224120000_v_task_summary.sql
 \ir ../supabase/migrations/20261225090000_production.sql
+\ir ../supabase/migrations/20261226090000_ppc_assignments.sql
+\ir ../supabase/migrations/20261226093000_ppc_notifications.sql
+\ir ../supabase/migrations/20261226100000_ppc_assignments_eta.sql
+\ir ../supabase/migrations/20261226120000_ppc_month_week_report.sql
+\ir ../supabase/migrations/20261229090000_security_hardening.sql
+\ir ../supabase/migrations/20261230090000_ppc_notification_delivery.sql
 \ir production.sql

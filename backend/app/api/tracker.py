@@ -7,23 +7,18 @@ from urllib.parse import quote
 from fastapi import APIRouter, File, HTTPException, Request, UploadFile
 from starlette.responses import Response
 
-from app.api.deps import UserEngine, UserStore
+from app.api.deps import CurrentUser, UserEngine, UserStore
+from app.core.config import get_settings
 from app.engine.tracker import enrich, po_rollup, trim_stage_map
 from app.engine.trims import articles
 from app.services import alert_history
+from app.services.engine_service import TrimsEngineService, ist_today
 from app.services.store import SourceSnapshot
 
 router = APIRouter()
 
 IST = dt.timezone(dt.timedelta(hours=5, minutes=30))
-
-
-def _states(request: Request) -> dict[str, dict[str, Any]]:
-    states = getattr(request.app.state, "tracker_states", None)
-    if states is None:
-        states = {}
-        request.app.state.tracker_states = states
-    return states
+REQUIRED_ROLES = ("meeting", "bom", "master", "plan")
 
 
 def _current_articles(request: Request, engine_service, user: str) -> tuple[list[dict[str, Any]], str | None]:
@@ -42,23 +37,30 @@ def _current_articles(request: Request, engine_service, user: str) -> tuple[list
 
 
 def _state_for(request: Request, store, user: str) -> dict[str, Any]:
-    states = _states(request)
-    state = states.get(user)
-    if state is None:
-        snapshot = store.get("history")
-        rows, overrides = alert_history.load_history(snapshot.data if snapshot else None)
-        state = {"rows": rows, "overrides": overrides}
-        states[user] = state
-    return state
+    # Always read from the store; no per-user cache can outlive a clear/replace.
+    return store.history_state()
 
 
 def _today(as_of: str | None) -> str:
     return as_of or dt.datetime.now(IST).date().isoformat()
 
 
+def _ensure_syncable(engine_service: TrimsEngineService, store) -> None:
+    status = engine_service.status()
+    if status.get("error") or engine_service.get_snapshot() is None:
+        raise HTTPException(409, "Tracker data is not ready; refresh the trims engine first")
+    if status.get("as_of") != ist_today().isoformat():
+        raise HTTPException(409, "Tracker data is stale; refresh the trims engine first")
+    if status.get("version") is None or status.get("version") != engine_service.version():
+        raise HTTPException(409, "Source files changed; refresh the trims engine first")
+    for role in REQUIRED_ROLES:
+        snapshot = store.get(role)
+        if snapshot is None or snapshot.data is None or snapshot.last_error:
+            raise HTTPException(409, "One or more source files are missing or failed to sync")
+
+
 @router.get("/api/trims/po-tracker")
-def po_tracker(request: Request, engine_service: UserEngine, store: UserStore) -> dict[str, Any]:
-    user = request.headers.get("X-Atlas-User", "").strip()
+def po_tracker(request: Request, engine_service: UserEngine, store: UserStore, user: CurrentUser) -> dict[str, Any]:
     rows, as_of = _current_articles(request, engine_service, user)
     state = _state_for(request, store, user)
     enriched = enrich(rows, as_of, state["overrides"])
@@ -71,14 +73,21 @@ def po_tracker(request: Request, engine_service: UserEngine, store: UserStore) -
 
 
 @router.post("/api/trims/tracker/sync")
-def tracker_sync(request: Request, engine_service: UserEngine, store: UserStore) -> dict[str, Any]:
-    user = request.headers.get("X-Atlas-User", "").strip()
+def tracker_sync(request: Request, engine_service: UserEngine, store: UserStore, user: CurrentUser) -> dict[str, Any]:
+    _ensure_syncable(engine_service, store)
     rows, as_of = _current_articles(request, engine_service, user)
+    if not rows:
+        raise HTTPException(409, "No tracker articles are available; refresh the trims engine first")
     state = _state_for(request, store, user)
     enriched = enrich(rows, as_of, state["overrides"])
     today = _today(as_of)
-    merged, current = alert_history.merge(state["rows"], alert_history.current_alerts(enriched), today)
-    state["rows"] = merged
+    merged, _current = alert_history.merge(
+        state["rows"],
+        alert_history.current_alerts(enriched),
+        today,
+        articles=enriched,
+    )
+    store.update_history(merged, state["overrides"])
     open_rows = [r for r in merged if r.get("state") != "resolved"]
     return {
         "as_of": as_of,
@@ -93,15 +102,13 @@ def tracker_sync(request: Request, engine_service: UserEngine, store: UserStore)
 
 
 @router.get("/api/trims/tracker/history")
-def tracker_history(request: Request, store: UserStore) -> dict[str, Any]:
-    user = request.headers.get("X-Atlas-User", "").strip()
+def tracker_history(request: Request, store: UserStore, user: CurrentUser) -> dict[str, Any]:
     state = _state_for(request, store, user)
     return {"history": state["rows"], "overrides": state["overrides"]}
 
 
 @router.get("/api/trims/tracker/history.xlsx")
-def tracker_history_download(request: Request, engine_service: UserEngine, store: UserStore) -> Response:
-    user = request.headers.get("X-Atlas-User", "").strip()
+def tracker_history_download(request: Request, engine_service: UserEngine, store: UserStore, user: CurrentUser) -> Response:
     state = _state_for(request, store, user)
     rows, _as_of = _current_articles(request, engine_service, user)
     stages = trim_stage_map(rows, state["overrides"])
@@ -119,22 +126,17 @@ async def tracker_history_upload(
     store: UserStore,
     file: UploadFile = File(...),
 ) -> dict[str, Any]:
-    user = request.headers.get("X-Atlas-User", "").strip()
     data = await file.read()
-    try:
-        rows, overrides = alert_history.load_history(data)
-    except Exception as exc:
-        raise HTTPException(status_code=422, detail=f"Could not read history workbook: {exc}") from exc
-    states = _states(request)
-    states[user] = {"rows": rows, "overrides": overrides}
-    store.set_snapshot(
-        SourceSnapshot(
-            role="history",
-            source_kind="upload",
-            location=file.filename or "ppc_po_alert_history.xlsx",
-            last_synced=dt.datetime.now(dt.timezone.utc),
-            data=data,
-            last_error=None,
-        )
+    settings = get_settings()
+    if len(data) > settings.max_upload_bytes:
+        raise HTTPException(413, f"History workbook exceeds {settings.max_upload_bytes} bytes")
+    snapshot = SourceSnapshot(
+        role="history",
+        source_kind="upload",
+        location=file.filename or "ppc_po_alert_history.xlsx",
+        last_synced=dt.datetime.now(dt.timezone.utc),
+        data=data,
+        last_error=None,
     )
-    return {"rows": len(rows), "overrides": len(overrides)}
+    state = store.set_snapshot(snapshot, settings.max_upload_bytes)
+    return {"rows": len(state.rows), "overrides": len(state.overrides)}

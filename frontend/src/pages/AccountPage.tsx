@@ -34,8 +34,16 @@ export function AccountPage() {
     e.preventDefault()
     setMessage(null)
     const form = e.currentTarget
-    if (password.length < 8) {
-      setMessage({ kind: 'err', text: 'Password must be at least 8 characters.' })
+    if (
+      password.length < 8 ||
+      !/[a-z]/.test(password) ||
+      !/[A-Z]/.test(password) ||
+      !/\d/.test(password)
+    ) {
+      setMessage({
+        kind: 'err',
+        text: 'Password must be at least 8 characters with upper and lower case letters and a number.',
+      })
       return
     }
     if (password !== confirm) {
@@ -73,7 +81,7 @@ export function AccountPage() {
           <div className="flex items-center gap-2 border-b border-stone-100 px-4 py-2.5">
             <Icon name="lock" size={15} className="text-stone-400" />
             <h2 className="text-sm font-semibold text-stone-900">Change password</h2>
-            <span className="ml-auto text-[11px] text-stone-400">At least 8 characters</span>
+            <span className="ml-auto text-[11px] text-stone-400">8+ chars, upper, lower, number</span>
           </div>
           <div className="space-y-3 p-4">
             <div>

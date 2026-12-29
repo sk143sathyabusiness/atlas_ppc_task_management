@@ -211,6 +211,7 @@ export function LoginPage() {
                 id="email"
                 type="email"
                 required
+                autoComplete="email"
                 value={email}
                 onChange={(e) => setEmail(e.target.value)}
                 placeholder="name@atlas.com"
@@ -225,7 +226,9 @@ export function LoginPage() {
                 id="password"
                 type={showPassword ? 'text' : 'password'}
                 required
-                minLength={6}
+                minLength={8}
+                autoComplete={mode === 'signin' ? 'current-password' : 'new-password'}
+                aria-describedby={mode === 'signup' ? 'password-rule' : undefined}
                 value={password}
                 onChange={(e) => setPassword(e.target.value)}
                 placeholder="••••••••"
@@ -240,6 +243,11 @@ export function LoginPage() {
                 <Icon name={showPassword ? 'x' : 'check'} size={14} />
               </button>
             </div>
+            {mode === 'signup' && (
+              <p id="password-rule" className="mt-1.5 text-[11px] text-stone-500">
+                At least 8 characters, with upper and lower case letters and a number.
+              </p>
+            )}
 
             <button
               type="submit"
@@ -252,6 +260,7 @@ export function LoginPage() {
 
             {message && (
               <p
+                role={message.kind === 'ok' ? 'status' : 'alert'}
                 className={`mt-3 flex items-start gap-1.5 rounded-lg px-3 py-2 text-sm ${
                   message.kind === 'ok' ? 'bg-emerald-50 text-emerald-700' : 'bg-rose-50 text-rose-700'
                 }`}

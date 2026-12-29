@@ -43,11 +43,12 @@ def upload_source(store: UserStore, role: Role = Form(...), file: UploadFile = F
             last_synced=datetime.now(timezone.utc),
             data=bytes(buffer),
             last_error=None,
-        )
+        ),
+        settings.max_upload_bytes,
     )
     return store.role_status(role)
 
 
 def accept_snapshot(store: SourceStore, snapshot: SourceSnapshot, max_bytes: int) -> None:
     """Store an uploaded source snapshot. Parsing/validation happens elsewhere."""
-    store.set_snapshot(snapshot)
+    store.set_snapshot(snapshot, max_bytes)

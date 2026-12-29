@@ -95,7 +95,20 @@ export function TaskPanel({ desk }: { desk: TaskDesk }) {
     try {
       await checkDraft(task)
       await releaseAssignment(task.id)
-      void notifyEvent('task_released', taskReleasedEventKey(task.id), { assignment_id:task.id })
+      const article = desk.articleMap.get(task.article_id)
+      void notifyEvent('task_released', taskReleasedEventKey(task.id), {
+        assignment_id: task.id,
+        article_id: task.article_id,
+        article: article?.article,
+        po: article?.po,
+        buyer: article?.buyer,
+        department: task.department,
+        assignee_name: task.assignee_name,
+        eta: task.eta,
+        factory: task.factory,
+        location: task.location,
+        note: task.note,
+      })
       const result = await desk.query.refetch()
       desk.close(result.error ? 'Task released. Refresh to see the latest status.' : 'Task released.')
     } catch (e) { setError(e instanceof Error ? e.message : 'Release failed. Try again.') }

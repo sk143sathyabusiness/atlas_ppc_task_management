@@ -1,13 +1,14 @@
 from __future__ import annotations
 
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from datetime import datetime
+from fastapi import HTTPException
 from threading import Lock, RLock
 from typing import TYPE_CHECKING, Literal
 
 from pydantic import BaseModel
 
-from app.services.alert_history import load_history
+from app.services.alert_history import build_workbook, load_history
 
 if TYPE_CHECKING:
     from app.services.engine_service import TrimsEngineService
@@ -86,32 +87,46 @@ class SourceStore:
         except Exception as exc:
             print(f"Warning: could not load snapshots from repository: {exc}")
             snapshots = []
-        self._snapshots = {s.role: s for s in snapshots if s.role in ALL_ROLES or s.role == 'history'}
+        self._snapshots = {s.role: s for s in snapshots if s.role in ALL_ROLES}
         self.lock = RLock()
         self.history = HistoryState([], {})
-        history_snapshot = self._snapshots.get('history')
-        if history_snapshot is not None and history_snapshot.data:
-            try:
-                self.history = HistoryState(*load_history(history_snapshot.data))
-            except Exception as exc:
-                print(f"Warning: could not load history snapshot: {exc}")
 
-    def set_snapshot(self, snapshot: SourceSnapshot) -> HistoryState | None:
+    def set_snapshot(self, snapshot: SourceSnapshot, max_bytes: int | None = None) -> HistoryState | None:
         if snapshot.role == 'history':
             if not snapshot.data:
-                raise ValueError('Empty history workbook')
-            state = HistoryState(*load_history(snapshot.data))
+                raise HTTPException(status_code=422, detail='Empty history workbook')
+            try:
+                state = HistoryState(*load_history(snapshot.data, max_bytes))
+            except ValueError as exc:
+                if "exceeds" in str(exc).lower():
+                    raise HTTPException(status_code=413, detail=str(exc)) from exc
+                raise HTTPException(status_code=422, detail=f"Could not read history workbook: {exc}") from exc
             with self.lock:
                 self.history = state
                 self._snapshots['history'] = snapshot
-            if self._repository is not None:
-                self._repository.save(self._user_id, snapshot)
             return state
         with self.lock:
             self._snapshots[snapshot.role] = snapshot
         if self._repository is not None:
             self._repository.save(self._user_id, snapshot)
         return None
+
+    def history_state(self) -> dict:
+        with self.lock:
+            return {
+                "rows": [dict(row) for row in self.history.rows],
+                "overrides": dict(self.history.overrides),
+            }
+
+    def update_history(self, rows: list[dict[str, str]], overrides: dict[str, str]) -> None:
+        """Persist merged alert history in memory without touching the repository."""
+        with self.lock:
+            self.history = HistoryState([dict(row) for row in rows], dict(overrides))
+            snapshot = self._snapshots.get('history')
+            if snapshot is not None:
+                self._snapshots['history'] = replace(
+                    snapshot, data=build_workbook(rows, overrides)
+                )
 
     def get(self, role: Role) -> SourceSnapshot | None:
         return self._snapshots.get(role)
@@ -142,6 +157,9 @@ class SourceStore:
         if history.has_document:
             result['history'] = history
         return result
+
+    def version(self) -> int:
+        return len(self._snapshots)
 
     def clear(self) -> None:
         with self.lock:

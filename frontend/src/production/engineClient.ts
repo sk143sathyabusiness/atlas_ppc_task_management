@@ -141,34 +141,24 @@ export type ArticlesResponse = {
 
 type StatusResponse = { sources: Record<SourceRole, SourceStatus> }
 
+import { supabase } from '../lib/supabase'
+
 const BASE = (import.meta.env.VITE_ENGINE_API_URL ?? '').replace(/\/$/, '')
-const KEY = import.meta.env.VITE_ENGINE_API_KEY as string | undefined
 
-function currentUser(): string {
+async function authHeaders(): Promise<Record<string, string>> {
   try {
-    for (const key of Object.keys(localStorage)) {
-      if (!key.startsWith('sb-') || !key.endsWith('-auth-token')) continue
-      const raw = localStorage.getItem(key)
-      if (!raw) continue
-      const parsed = JSON.parse(raw) as { user?: { id?: string } }
-      if (parsed.user?.id) return parsed.user.id
-    }
+    const { data } = await supabase.auth.getSession()
+    const token = data.session?.access_token
+    return token ? { Authorization: `Bearer ${token}` } : {}
   } catch {
-    return ''
+    return {}
   }
-  return ''
-}
-
-function headers(): Record<string, string> {
-  const h: Record<string, string> = { 'X-Atlas-User': currentUser() }
-  if (KEY) h['X-Atlas-Key'] = KEY
-  return h
 }
 
 async function request<T>(path: string, init: RequestInit = {}): Promise<T> {
   const res = await fetch(`${BASE}${path}`, {
     ...init,
-    headers: { ...headers(), ...(init.headers as Record<string, string> | undefined) },
+    headers: { ...(await authHeaders()), ...(init.headers as Record<string, string> | undefined) },
   })
   if (!res.ok) {
     let detail = `Request failed (${res.status})`
@@ -293,7 +283,7 @@ export async function getTrackerHistory(): Promise<{ history: TrackerHistoryRow[
 }
 
 export async function downloadTrackerHistory(): Promise<Blob> {
-  const res = await fetch(`${BASE}/api/trims/tracker/history.xlsx`, { headers: headers() })
+  const res = await fetch(`${BASE}/api/trims/tracker/history.xlsx`, { headers: await authHeaders() })
   if (!res.ok) throw new Error(`Request failed (${res.status})`)
   return res.blob()
 }

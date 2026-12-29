@@ -103,13 +103,13 @@ export function TrimsPage() {
   return (
     <div className="mx-auto max-w-7xl px-4 py-6 sm:px-6">
       <div className="mb-4"><LiveBanner state={live.state} staleUpstream={live.staleUpstream} retryCount={live.retryCount} paused={live.paused} onRefresh={() => void live.manualRefresh()} intervalMs={live.intervalMs} onIntervalChange={live.setIntervalMs} /></div>
-      <div className="flex items-end justify-between gap-4 border-b border-neutral-200 pb-5">
+      <div className="flex flex-col items-start gap-4 border-b border-neutral-200 pb-5 sm:flex-row sm:items-end sm:justify-between">
         <div>
           <p className="text-[11px] font-semibold uppercase tracking-[0.18em] text-neutral-500">Trims</p>
-          <h1 className="mt-2 text-3xl font-semibold tracking-tight text-neutral-950">Stores confirmation</h1>
+          <h1 className="mt-2 text-2xl font-semibold tracking-tight text-neutral-950 sm:text-3xl">Stores confirmation</h1>
           <p className="mt-2 max-w-2xl text-sm leading-6 text-neutral-600">Enter trim receipts against BOM-required groups. Coverage is computed from ordered quantity per required group. Articles with no BOM match show no coverage.</p>
         </div>
-        <span className="flex flex-col items-end gap-1 text-sm font-medium text-neutral-700"><Link to="/po-tracker?focus=cutting" className="underline underline-offset-4">Open PO tracker (trims vs cutting)</Link><Link to="/import-plan" className="underline underline-offset-4">Import plan</Link></span>
+        <span className="flex shrink-0 flex-col items-start gap-1 text-sm font-medium text-neutral-700 sm:items-end"><Link to="/po-tracker?focus=cutting" className="underline underline-offset-4">Open PO tracker (trims vs cutting)</Link><Link to="/import-plan" className="underline underline-offset-4">Import plan</Link></span>
       </div>
 
       {error ? <div className="mt-4 rounded-lg border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-800">{error}</div> : null}
@@ -132,12 +132,13 @@ export function TrimsPage() {
         ))}
       </div>
 
-      <div className="mt-6 grid gap-6 lg:grid-cols-[minmax(0,1.4fr)_minmax(0,1fr)]">
-        <div>
-          <div className="flex items-center gap-3">
+      <div className="mt-6 grid grid-cols-1 gap-6 lg:grid-cols-[minmax(0,1.4fr)_minmax(0,1fr)]">
+        <div className="min-w-0">
+          <div className="flex flex-wrap items-center gap-3">
             <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search buyer, PO, article, size, colour"
-              className="w-full max-w-md rounded-lg border border-neutral-300 bg-white px-3 py-2 text-sm text-neutral-900 outline-none focus:border-neutral-500" />
-            <div className="text-sm text-neutral-500">{loading ? 'Loading...' : `${rows.length} rows`}</div>
+              aria-label="Search trims articles"
+              className="min-w-0 flex-1 rounded-lg border border-neutral-300 bg-white px-3 py-2 text-sm text-neutral-900 outline-none focus:border-neutral-500 sm:max-w-md" />
+            <div className="shrink-0 text-sm text-neutral-500">{loading ? 'Loading...' : `${rows.length} rows`}</div>
           </div>
           <div className="mt-4 overflow-x-auto rounded-xl border border-neutral-200 bg-white">
             <table className="min-w-full text-left text-sm">
@@ -172,7 +173,7 @@ export function TrimsPage() {
           </div>
         </div>
 
-        <div className="rounded-xl border border-neutral-200 bg-white p-4">
+        <div className="min-w-0 rounded-xl border border-neutral-200 bg-white p-4">
           <div className="text-[11px] font-semibold uppercase tracking-[0.14em] text-neutral-500">Receipt entry</div>
           {!selected ? (
             <p className="mt-3 text-sm text-neutral-600">Select an article to enter a trim receipt.</p>
@@ -189,7 +190,7 @@ export function TrimsPage() {
               ) : (
                 <>
                   <label className="mt-4 block text-sm font-medium text-neutral-800">Trim group
-                    <select value={trimGroup} onChange={(e) => setTrimGroup(e.target.value)} className="mt-1 w-full rounded-lg border border-neutral-300 bg-white px-3 py-2 text-sm">
+                    <select value={trimGroup} onChange={(e) => setTrimGroup(e.target.value)} className="mt-1 w-full max-w-full rounded-lg border border-neutral-300 bg-white px-3 py-2 text-sm">
                       <option value="">Select group</option>
                       {selectedGroups.map((g) => <option key={g.trim_group} value={g.trim_group}>{g.trim_group} ({g.status}, req {g.required}, rec {g.received})</option>)}
                     </select>

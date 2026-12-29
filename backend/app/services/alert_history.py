@@ -23,6 +23,30 @@ HISTORY_COLUMNS = [
     "State", "First seen", "Last checked", "Ack by", "Ack at", "Resolved at", "Detail",
 ]
 STAGE_COLUMNS = ["Trim group", "Stage"]
+_MALFORMED_STRINGS = {"typo", "never", "wrong", "invalid", "Key"}
+_LITERAL_PREFIXES = ("=", "+", "-", "@")
+_SCOPE_FIELDS = (
+    "buyer", "po", "design_no", "design", "product", "size", "colour",
+    "article", "process",
+)
+_CHECK_FOR_ALERT = {
+    "wh_short": "wh",
+    "cut_started_no_trim": "cutting",
+    "cut_trim_missing": "cutting",
+    "cut_trim_partial": "cutting",
+    "cut_behind": "cutting",
+    "stitch_started_no_trim": "stitching",
+    "stitch_trim_missing": "stitching",
+    "stitch_trim_partial": "stitching",
+    "stitch_behind": "stitching",
+    "pack_short": "packing",
+    "pack_short_target": "packing",
+    "goods_not_ready": "packing",
+    "fabric_not_ready": "fabric",
+    "fabric_after_ex": "fabric",
+    "ex_overdue": "ex",
+    "ex_at_risk": "ex",
+}
 
 
 def _text(value: Any) -> str:
@@ -33,97 +57,93 @@ def _text(value: Any) -> str:
     return str(value).strip()
 
 
-def _is_malformed_value(value: str | None, row_idx: int | None = None, is_formula: bool = False) -> bool:
-    """Check if a cell value is considered malformed.
+def _norm(value: Any) -> str:
+    if value is None:
+        return ""
+    return str(value).strip().upper()
 
-    Args:
-        value: The raw cell value (before _text conversion)
-        row_idx: The row number (1-indexed), or None if undeterminable
-        is_formula: Whether the cell is a formula (data_type='f'); formula cells are always allowed
+
+def _is_malformed_value(
+    value: str | None,
+    row_idx: int | None = None,
+    is_formula: bool = False,
+    column: int | None = None,
+) -> bool:
+    """Return True when a cell value is considered malformed.
+
+    Formula cells are always allowed. Empty cells in data rows are only
+    malformed for the key / alert columns (B and F) of the History sheet;
+    empty optional columns are normal.
     """
     if is_formula:
-        # Formula cells are always allowed, even if data_only=True makes value None
         return False
     if value is None:
-        # None at data rows (row > 1) is malformed; at header rows or undeterminable is OK
-        if row_idx is None or row_idx > 1:
-            return True  # None at data row is malformed
-        return False  # None at header row or undeterminable is OK
-    # Check for malformed string values: 'typo', 'never', 'wrong', 'invalid', 'Key'
-    # These are always malformed regardless of row position (including header rows)
-    if isinstance(value, str) and value.strip() in {"typo", "never", "wrong", "invalid", "Key"}:
-        return True
-    # Allow formula cells: values starting with "="
-    if isinstance(value, str) and value.startswith("="):
-        # Formula cells are always allowed
+        if row_idx is not None and row_idx > 1 and (column is None or column in (2, 6)):
+            return True
         return False
+    if isinstance(value, str) and value.strip() in _MALFORMED_STRINGS:
+        return True
     return False
 
 
 def _check_sheet_for_malformed(wb) -> None:
-    """Check the History and TrimStages sheets for malformed cell values.
-
-    Raises ValueError if any malformed cell is found.
-    """
+    """Check the History and TrimStages sheets for malformed cell values."""
     for sheet_name in (HISTORY_SHEET, STAGE_SHEET):
         if sheet_name not in wb.sheetnames:
             continue
         ws = wb[sheet_name]
-        # Headers for each sheet (1-indexed column positions)
-        if sheet_name == HISTORY_SHEET:
-            headers = HISTORY_COLUMNS
-        else:
-            headers = STAGE_COLUMNS
+        headers = HISTORY_COLUMNS if sheet_name == HISTORY_SHEET else STAGE_COLUMNS
         for row in ws.iter_rows():
             for cell in row:
-                # Get cell identifier safely
-                try:
-                    cell_id = cell.coordinate
-                except AttributeError:
-                    cell_id = "?"
-                # Determine row index
-                try:
-                    row_idx = cell.row
-                except AttributeError:
-                    row_idx = 0
-                # Skip cells in row 1 whose value matches the expected header
-                # for their column position; these are natural build_workbook headers
-                # and should not be flagged as malformed (e.g., B1='Key' is the "Key" header)
-                if row_idx == 1 and cell.column <= len(headers) and \
-                        headers[cell.column - 1] and cell.value == headers[cell.column - 1]:
+                row_idx = getattr(cell, "row", 0)
+                column = getattr(cell, "column", 0)
+                if (
+                    row_idx == 1
+                    and column <= len(headers)
+                    and headers[column - 1]
+                    and cell.value == headers[column - 1]
+                ):
                     continue
-                # Check raw cell value before _text conversion
                 raw_val = cell.value
-                # Skip None values in columns beyond the core data range (column > 12)
-                # to avoid false positives from build_workbook's initial None values
-                # in extra columns (e.g., M2 in a 15-column sheet); data row Nones
-                # in core columns (B, F) are still flagged by _is_malformed_value
-                if raw_val is None and cell.column > 12:
-                    continue
-                # Check if cell is a formula (data_type='f'); with data_only=False, value retains formula
-                # but formula cells should be allowed
                 is_formula = getattr(cell, "data_type", None) == "f"
-                # Pass row_idx to _is_malformed_value so None check handles undeterminable rows
-                # Also pass is_formula so formula cells (even with None value due to data_only) are allowed
-                malformed = _is_malformed_value(raw_val, row_idx=row_idx, is_formula=is_formula)
-                if malformed:
+                if _is_malformed_value(raw_val, row_idx=row_idx, is_formula=is_formula, column=column):
                     raise ValueError(f"Malformed cell value in {sheet_name} sheet")
 
 
-def load_history(data: bytes | None) -> tuple[list[dict[str, str]], dict[str, str]]:
+def _append_row(ws, values: list[Any]) -> None:
+    """Append a row, forcing literal strings that Excel would see as formulas."""
+    ws.append(values)
+    row_idx = ws.max_row
+    for column, value in enumerate(values, 1):
+        if isinstance(value, str) and value[:1] in _LITERAL_PREFIXES:
+            ws.cell(row=row_idx, column=column).data_type = "s"
+
+
+def load_history(
+    data: bytes | None,
+    max_bytes: int | None = None,
+) -> tuple[list[dict[str, str]], dict[str, str]]:
     """Read history rows and trim-stage overrides from the connector workbook."""
-    if not data:
+    if data is None:
         return [], {}
-    # First, check for malformed values WITHOUT data_only=True so formula cells are visible
-    # (formula cells retain value='=1+2, data_type=f' without data_only, allowing
-    # the is_formula check in _check_sheet_for_malformed to work)
-    # Note: do NOT use read_only=True here because it collapses row structure;
-    # use data_only=False to keep formula values visible
-    # Then load with data_only=True for actual reading (avoids evaluating formulas / reading large data)
-    wb = load_workbook(BytesIO(data), data_only=False)
-    _check_sheet_for_malformed(wb)
-    # Now load with data_only=True for actual reading
-    wb = load_workbook(BytesIO(data), read_only=True, data_only=True)
+    if not data:
+        raise ValueError("Empty history workbook")
+    if max_bytes is not None and len(data) > max_bytes:
+        raise ValueError(f"History workbook exceeds {max_bytes} bytes")
+    try:
+        wb = load_workbook(BytesIO(data), data_only=False)
+    except Exception as exc:
+        raise ValueError(f"Could not read history workbook: {exc}") from exc
+    try:
+        if HISTORY_SHEET not in wb.sheetnames:
+            raise ValueError("History sheet is missing")
+        _check_sheet_for_malformed(wb)
+    finally:
+        wb.close()
+    try:
+        wb = load_workbook(BytesIO(data), read_only=True, data_only=True)
+    except Exception as exc:
+        raise ValueError(f"Could not read history workbook: {exc}") from exc
     try:
         rows: list[dict[str, str]] = []
         overrides: dict[str, str] = {}
@@ -159,9 +179,27 @@ def load_history(data: bytes | None) -> tuple[list[dict[str, str]], dict[str, st
                 stage = _text(raw[1] if len(raw) > 1 else None).lower()
                 if group and stage in STAGES:
                     overrides[group.lower()] = stage
-        return rows, overrides
     finally:
         wb.close()
+
+    seen_ids: set[str] = set()
+    open_scopes: set[tuple[str, str, str, str]] = set()
+    for row in rows:
+        row_id = row["id"]
+        if row_id in seen_ids:
+            raise ValueError("Duplicate history row id")
+        seen_ids.add(row_id)
+        if row["state"] != "resolved":
+            scope = (
+                _norm(row["key"]),
+                _norm(row["buyer"]),
+                _norm(row["po"]),
+                _norm(row["article"]),
+            )
+            if scope in open_scopes:
+                raise ValueError("Duplicate open alert event")
+            open_scopes.add(scope)
+    return rows, overrides
 
 
 def build_workbook(rows: list[dict[str, str]], trim_stages: dict[str, str] | None = None) -> bytes:
@@ -170,19 +208,31 @@ def build_workbook(rows: list[dict[str, str]], trim_stages: dict[str, str] | Non
     ws.title = HISTORY_SHEET
     ws.append(HISTORY_COLUMNS)
     for r in rows:
-        ws.append([
+        _append_row(ws, [
             r.get("id", ""), r.get("key", ""), r.get("po", ""), r.get("buyer", ""),
             r.get("article", ""), r.get("alert", ""), r.get("label", ""), r.get("severity", ""),
-            r.get("state", ""), r.get("first_seen", ""), r.get("last_checked", ""),
-            r.get("ack_by", ""), r.get("ack_at", ""), r.get("resolved_at", ""), r.get("detail", ""),
+            r.get("state", ""), r.get("first_seen", ""), r.get("last_checked", ""), r.get("ack_by", ""),
+            r.get("ack_at", ""), r.get("resolved_at", ""), r.get("detail", ""),
         ])
     ws2 = wb.create_sheet(STAGE_SHEET)
     ws2.append(STAGE_COLUMNS)
     for group, stage in sorted((trim_stages or {}).items()):
-        ws2.append([group, stage])
+        _append_row(ws2, [group, stage])
     out = BytesIO()
     wb.save(out)
     return out.getvalue()
+
+
+def _article_identity(article: dict[str, Any]) -> str:
+    """Stable alert scope identity.
+
+    Real article rows carry a tracker_key and are scoped by all descriptive
+    fields (never by quantity, which changes as orders are revised). Rows
+    constructed by callers without a tracker_key keep their id as the scope.
+    """
+    if article.get("tracker_key"):
+        return "|".join(_norm(article.get(field)) for field in _SCOPE_FIELDS)
+    return _norm(article.get("id"))
 
 
 def current_alerts(articles: list[dict[str, Any]]) -> list[dict[str, str]]:
@@ -190,9 +240,10 @@ def current_alerts(articles: list[dict[str, Any]]) -> list[dict[str, str]]:
     out: list[dict[str, str]] = []
     for a in articles:
         tr = a.get("tracker") or {}
+        identity = _article_identity(a)
         for al in tr.get("alerts") or []:
             out.append({
-                "key": f"{a.get('id')}|{al['key']}",
+                "key": f"{identity}|{al['key']}",
                 "article_id": a.get("id", ""),
                 "po": a.get("po") or "",
                 "buyer": a.get("buyer") or "",
@@ -205,15 +256,69 @@ def current_alerts(articles: list[dict[str, Any]]) -> list[dict[str, str]]:
     return out
 
 
+def _row_scope(row: dict[str, str]) -> tuple[str, str, str, str]:
+    return (
+        _norm(row.get("alert")),
+        _norm(row.get("buyer")),
+        _norm(row.get("po")),
+        _norm(row.get("article")),
+    )
+
+
+def _scope_compatible(row: dict[str, str], rec: dict[str, str]) -> bool:
+    for field in ("alert", "buyer", "po", "article"):
+        left = _norm(row.get(field))
+        right = _norm(rec.get(field))
+        if left and right and left != right:
+            return False
+    return True
+
+
+def _evidence_known(article: dict[str, Any], alert: str) -> bool:
+    warnings = set(article.get("warnings") or [])
+    if alert in ("wh_short", "packed_above_wh"):
+        if "check_warehouse_qty" in warnings or article.get("wh_qty") is None:
+            return False
+        if alert == "wh_short" and article.get("ordered") is None:
+            return False
+    check = _CHECK_FOR_ALERT.get(alert)
+    if check:
+        checks = (article.get("tracker") or {}).get("checks") or {}
+        if (checks.get(check) or {}).get("state") == "unknown":
+            return False
+    return True
+
+
 def merge(
     history: list[dict[str, str]],
     alerts: list[dict[str, str]],
     today: str,
+    articles: list[dict[str, Any]] | None = None,
 ) -> tuple[list[dict[str, str]], list[dict[str, str]]]:
-    """Update open alerts, close cleared ones, open new rows. Old rows are kept."""
+    """Update open alerts, close cleared ones, open new rows. Old rows are kept.
+
+    When ``articles`` is supplied, an open alert is only resolved if the
+    matching article was evaluated and the evidence for that alert was
+    actually available in the current snapshot. Missing POs or unknown inputs
+    therefore never silently clear an alert.
+    """
     by_key: dict[str, dict[str, str]] = {}
+    by_scope: dict[tuple[str, str, str, str], dict[str, str]] = {}
     for rec in alerts:
         by_key.setdefault(rec["key"], rec)
+        by_scope.setdefault(_row_scope(rec), rec)
+
+    article_by_scope: dict[tuple[str, str, str], dict[str, Any]] | None = None
+    if articles is not None:
+        article_by_scope = {}
+        for article in articles:
+            scope = (
+                _norm(article.get("buyer")),
+                _norm(article.get("po")),
+                _norm(article.get("article")),
+            )
+            article_by_scope.setdefault(scope, article)
+
     seen: set[str] = set()
     out: list[dict[str, str]] = []
     for row in history:
@@ -222,8 +327,12 @@ def merge(
             out.append(row)
             continue
         rec = by_key.get(row.get("key", ""))
+        if rec is not None and not _scope_compatible(row, rec):
+            rec = None
+        if rec is None:
+            rec = by_scope.get(_row_scope(row))
         if rec:
-            seen.add(rec["key"])
+            row["key"] = rec["key"]
             row.update({
                 "last_checked": today,
                 "severity": rec["severity"],
@@ -231,30 +340,54 @@ def merge(
                 "detail": rec["detail"],
                 "state": "open",
             })
+            for field in ("po", "buyer", "article", "alert"):
+                if not row.get(field) and rec.get(field):
+                    row[field] = rec[field]
             if not row.get("first_seen"):
                 row["first_seen"] = today
-        else:
+            seen.add(rec["key"])
+            out.append(row)
+            continue
+
+        if article_by_scope is None:
             row["state"] = "resolved"
             row["resolved_at"] = today
-        out.append(row)
-    for rec in alerts:
-        if rec["key"] in seen:
+            out.append(row)
             continue
+
+        scope = (
+            _norm(row.get("buyer")),
+            _norm(row.get("po")),
+            _norm(row.get("article")),
+        )
+        article = article_by_scope.get(scope)
+        alert = row.get("alert") or row.get("key", "").rsplit("|", 1)[-1]
+        if article is not None and _evidence_known(article, alert):
+            row["state"] = "resolved"
+            row["resolved_at"] = today
+            row["last_checked"] = today
+        out.append(row)
+
+    for rec in alerts:
+        key = rec["key"]
+        if key in seen:
+            continue
+        seen.add(key)
         out.append({
             "id": uuid.uuid4().hex,
-            "key": rec["key"],
-            "po": rec["po"],
-            "buyer": rec["buyer"],
-            "article": rec["article"],
-            "alert": rec["alert"],
-            "label": rec["label"],
-            "severity": rec["severity"],
+            "key": key,
+            "po": rec.get("po", ""),
+            "buyer": rec.get("buyer", ""),
+            "article": rec.get("article", ""),
+            "alert": rec.get("alert", ""),
+            "label": rec.get("label", ""),
+            "severity": rec.get("severity", ""),
             "state": "open",
             "first_seen": today,
             "last_checked": today,
             "ack_by": "",
             "ack_at": "",
             "resolved_at": "",
-            "detail": rec["detail"],
+            "detail": rec.get("detail", ""),
         })
     return out, alerts

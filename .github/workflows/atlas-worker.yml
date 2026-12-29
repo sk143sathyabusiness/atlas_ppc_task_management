@@ -60,24 +60,20 @@ jobs:
           VITE_SUPABASE_URL: http://localhost:54321
           VITE_SUPABASE_ANON_KEY: synthetic
       - run: npx playwright install --with-deps chromium
-      - run: npx playwright test production.spec.ts
-        continue-on-error: true
+      - run: npx playwright test
         env:
           VITE_SUPABASE_URL: http://localhost:54321
           VITE_SUPABASE_ANON_KEY: synthetic
       - name: Build and verify Atlas
-        continue-on-error: true
         env:
           VITE_SUPABASE_URL: ${{ vars.VITE_SUPABASE_URL }}
           VITE_SUPABASE_ANON_KEY: ${{ secrets.VITE_SUPABASE_ANON_KEY }}
           VITE_ENGINE_API_URL: ${{ vars.VITE_ENGINE_API_URL }}
-          VITE_ENGINE_API_KEY: ${{ secrets.VITE_ENGINE_API_KEY }}
           VITE_TZ: Asia/Kolkata
         run: |
           test -n "$VITE_SUPABASE_URL"
           test -n "$VITE_SUPABASE_ANON_KEY"
           test -n "$VITE_ENGINE_API_URL"
-          test -n "$VITE_ENGINE_API_KEY"
           version=$(curl --fail --silent --show-error -H "apikey: $VITE_SUPABASE_ANON_KEY" "$VITE_SUPABASE_URL/rest/v1/rpc/production_schema_version")
           test "$version" = 20261225
           npm run build
@@ -106,13 +102,18 @@ jobs:
           fi
           echo "✅ Render deploy triggered - Deploy ID: $DEPLOY_ID"
           # Wait for deploy to complete (poll until finished)
+          STATUS="unknown"
           for i in $(seq 1 60); do
             STATUS=$(curl -s -H "Authorization: Bearer $RENDER_API_KEY" \
               https://api.render.com/v1/services/$RENDER_SERVICE_ID/deploys/$DEPLOY_ID | python3 -c "import sys,json; print(json.load(sys.stdin).get('status',''))" 2>/dev/null || echo "unknown")
-            if [ "$STATUS" = "live" ] || [ "$STATUS" = "error" ]; then
+            if [ "$STATUS" = "live" ] || [ "$STATUS" = "error" ] || [ "$STATUS" = "canceled" ] || [ "$STATUS" = "deactivated" ]; then
               echo "✅ Render deploy status: $STATUS"
               break
             fi
             echo "⏳ Waiting for deploy... ($i/60)"
             sleep 10
           done
+          if [ "$STATUS" != "live" ]; then
+            echo "❌ Render deploy did not succeed (status: $STATUS)"
+            exit 1
+          fi

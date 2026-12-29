@@ -18,7 +18,16 @@ export function AgeingPage() {
   useEffect(() => {
     for (const { a, age } of articles) {
       if (age.bucket === '31+' || age.bucket === 'missing_pp' || age.exOverdue) {
-        void notifyEvent('ageing_breach', ageingEventKey(a.id), { article_id: a.id, bucket: age.bucket, ex_overdue: age.exOverdue })
+        void notifyEvent('ageing_breach', ageingEventKey(a.id), {
+          article_id: a.id,
+          buyer: a.buyer,
+          po: a.po,
+          article: a.article,
+          bucket: age.bucket,
+          ex_overdue: age.exOverdue,
+          pp: a.pp,
+          ex_factory: a.ex_factory ?? a.ex,
+        })
       }
     }
   }, [articles])

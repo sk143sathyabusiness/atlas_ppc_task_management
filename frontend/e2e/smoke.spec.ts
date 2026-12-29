@@ -31,7 +31,10 @@ test('login page renders the sign-in options', async ({ page }) => {
 
 test('ppc can create a task, report progress and receive a notification', async ({ page }) => {
   const admin = createClient(url, service!, { auth: { persistSession: false } })
-  const email = `e2e-${Date.now()}@atlas-tasks.test`
+  // Auth signups are restricted to the company domain by the
+  // enforce_atlas_email trigger; the service-role admin API still creates the
+  // confirmed account directly.
+  const email = `e2e-${Date.now()}@atlas.com`
   const taskTitle = `E2E task ${Date.now()}`
   let userId = ''
   let deptId = ''

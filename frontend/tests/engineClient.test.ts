@@ -3,6 +3,13 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 const BASE = 'http://engine.test'
 
+const supabaseMock = vi.hoisted(() => ({
+  auth: {
+    getSession: vi.fn(async () => ({ data: { session: { access_token: 'session-token-1' } } })),
+  },
+}))
+vi.mock('../src/lib/supabase', () => ({ supabase: supabaseMock }))
+
 function ok(body: unknown) {
   return Promise.resolve(new Response(JSON.stringify(body), { status: 200, headers: { 'Content-Type': 'application/json' } }))
 }
@@ -11,9 +18,7 @@ describe('engineClient', () => {
   beforeEach(() => {
     vi.resetModules()
     vi.stubEnv('VITE_ENGINE_API_URL', BASE)
-    vi.stubEnv('VITE_ENGINE_API_KEY', 'k')
     localStorage.clear()
-    localStorage.setItem('sb-cbilofenjsciqtxxmhhx-auth-token', JSON.stringify({ user: { id: 'u-1' } }))
     vi.stubGlobal('fetch', vi.fn(() => ok({ ok: true })))
   })
   afterEach(() => {
@@ -82,12 +87,13 @@ describe('engineClient', () => {
     expect(init.method).toBe('POST')
   })
 
-  it('every request sends X-Atlas-User and key headers', async () => {
+  it('every request sends the Supabase bearer token and no static API key', async () => {
     const { getStatuses } = await import('../src/production/engineClient')
     await getStatuses()
     const init = (fetch as any).mock.calls[0][1]
-    expect(init.headers['X-Atlas-User']).toBe('u-1')
-    expect(init.headers['X-Atlas-Key']).toBe('k')
+    expect(init.headers.Authorization).toBe('Bearer session-token-1')
+    expect(init.headers['X-Atlas-Key']).toBeUndefined()
+    expect(init.headers['X-Atlas-User']).toBeUndefined()
   })
 
   it('non-2xx throws with server detail message', async () => {

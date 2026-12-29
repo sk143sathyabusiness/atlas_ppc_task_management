@@ -23,7 +23,19 @@ export function PackingPage() {
   useEffect(() => {
     for (const a of rows) {
       const r = packingReadiness(a)
-      if (r === 'short') void notifyEvent('packing_short', packingShortEventKey(a.id), { article_id: a.id, readiness: r })
+      if (r === 'short') {
+        void notifyEvent('packing_short', packingShortEventKey(a.id), {
+          article_id: a.id,
+          buyer: a.buyer,
+          po: a.po,
+          article: a.article,
+          readiness: r,
+          ordered: a.ordered,
+          packed: a.packed,
+          goods_ready: a.goods_ready,
+          shipped: a.shipped,
+        })
+      }
     }
   }, [rows])
   const visible = useMemo(() => rows.filter((a) => {

@@ -11,7 +11,7 @@ from app.engine.refresh import save, view
 from app.engine.trims import articles
 from app.engine.tracker import enrich
 from app.services import alert_history
-from app.api.deps import UserEngine, UserStore
+from app.api.deps import CurrentUser, UserEngine, UserStore
 
 router = APIRouter()
 
@@ -83,12 +83,11 @@ def trims_export(engine_service: UserEngine) -> FileResponse:
 
 
 @router.get("/api/trims/articles")
-def trims_articles(request: Request, engine_service: UserEngine, store: UserStore) -> dict[str, Any]:
+def trims_articles(request: Request, engine_service: UserEngine, store: UserStore, user: CurrentUser) -> dict[str, Any]:
     snapshot = engine_service.get_snapshot()
     if snapshot is None:
         return {"articles": [], "as_of": None, "version": None}
     status = engine_service.status()
-    user = request.headers.get("X-Atlas-User","").strip()
     receipts = []
     reg = getattr(request.app.state, "receipt_registry", None)
     if reg is not None and user:

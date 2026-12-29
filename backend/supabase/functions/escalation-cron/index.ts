@@ -15,22 +15,22 @@ interface Rule {
 // Plan-aware escalation on workdays: overdue, stalled, or behind-plan tasks
 // notify the PPC creator and the configured role, once per rule per task per day.
 Deno.serve(async (req) => {
-  if (!isServiceRole(req)) return json({ error: 'forbidden' }, 403)
+  if (!isServiceRole(req)) return json({ error: 'forbidden' }, 403, req)
   const admin = adminClient()
   const today = todayInTz()
   const todayKey = today.toISOString().slice(0, 10)
 
   const { data: cal } = await admin.from('working_calendar').select('date, is_workday')
-  if (!isWorkday(today, cal ?? [])) return json({ skipped: 'not a workday' })
+  if (!isWorkday(today, cal ?? [])) return json({ skipped: 'not a workday' }, 200, req)
 
   const { data: rules } = await admin.from('escalation_rules').select('*').eq('enabled', true)
   const { data: tasks } = await admin
     .from('tasks')
     .select('id, title, quantity, done, planned_start, planned_end, created_by, status')
     .in('status', ['pending', 'in_progress'])
-  if (!tasks?.length || !rules?.length) return json({ escalations: 0 })
+  if (!tasks?.length || !rules?.length) return json({ escalations: 0 }, 200, req)
 
-  const { data: profiles } = await admin.from('profiles').select('id, email, role')
+  const { data: profiles } = await admin.from('profiles').select('id, email, role').eq('status', 'approved')
   const byId = new Map((profiles ?? []).map((p: { id: string; email: string; role: string }) => [p.id, p]))
 
   const { data: progress } = await admin
@@ -101,5 +101,5 @@ Deno.serve(async (req) => {
     }
   }
 
-  return json({ date: todayKey, escalations })
+  return json({ date: todayKey, escalations }, 200, req)
 })

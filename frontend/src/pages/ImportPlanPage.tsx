@@ -202,7 +202,7 @@ export function ImportPlanPage() {
   if (!canManage) {
     return (
       <div className="mx-auto max-w-xl">
-        <PageHeader icon="layers" eyebrow="Planning" title="Import Plan (4-File)" description="You do not have the �Create task� right." />
+        <PageHeader icon="layers" eyebrow="Planning" title="Import Plan (4-File)" description="You do not have the “Create task” right." />
         <Link to="/" className="btn btn-ghost">
           <Icon name="chevronLeft" size={14} /> Back to dashboard
         </Link>
@@ -265,13 +265,20 @@ export function ImportPlanPage() {
               </div>
 
               {slot.mode === 'upload' ? (
-                <label className="flex cursor-pointer items-center justify-between gap-3 rounded-xl border border-dashed border-stone-200 px-4 py-3 transition hover:border-stone-300 hover:bg-stone-50">
+                <label className="flex cursor-pointer items-center justify-between gap-3 rounded-xl border border-dashed border-stone-200 px-4 py-3 transition focus-within:border-brand-400 focus-within:ring-2 focus-within:ring-brand-100 hover:border-stone-300 hover:bg-stone-50">
                   <div className="min-w-0">
                     <p className="truncate text-sm text-stone-700">{slot.file?.name ?? st.original_name ?? 'Choose file'}</p>
                     <p className="mt-0.5 text-xs text-stone-400">{slot.accept.replaceAll('.', '').toUpperCase()}</p>
                   </div>
-                  <span className="btn btn-secondary btn-sm shrink-0">{slot.busy ? 'Uploading�' : 'Upload'}</span>
-                  <input type="file" accept={slot.accept} className="hidden" onChange={(e) => void onUpload(index, e)} disabled={slot.busy} />
+                  <span className="btn btn-secondary btn-sm shrink-0" aria-hidden="true">{slot.busy ? 'Uploading…' : 'Upload'}</span>
+                  <input
+                    type="file"
+                    accept={slot.accept}
+                    aria-label={`Upload ${slot.label}`}
+                    className="sr-only"
+                    onChange={(e) => void onUpload(index, e)}
+                    disabled={slot.busy}
+                  />
                 </label>
               ) : (
                 <div className="space-y-2">
@@ -284,7 +291,7 @@ export function ImportPlanPage() {
                       placeholder={slot.mode === 'drive' ? 'https://drive.google.com/...' : 'https://1drv.ms/...'}
                     />
                     <button type="button" className="btn btn-secondary shrink-0" disabled={slot.busy || !slot.link.trim()} onClick={() => void onLink(index)}>
-                      {slot.busy ? 'Saving�' : 'Connect'}
+                      {slot.busy ? 'Saving…' : 'Connect'}
                     </button>
                   </div>
                 </div>
@@ -305,7 +312,7 @@ export function ImportPlanPage() {
       <div className="flex flex-wrap items-center gap-3">
         <button className="btn btn-primary gap-2" onClick={() => void processFiles()} disabled={busy || !slots.find((s) => s.role === 'meeting')?.file}>
           <Icon name={busy ? 'refresh' : 'sparkle'} size={16} className={busy ? 'animate-spin' : ''} />
-          {busy ? 'Processing�' : 'Parse meeting file'}
+          {busy ? 'Processing…' : 'Parse meeting file'}
         </button>
         <p className="text-xs text-stone-500">{readyCount}/4 sources connected{articles.length ? ` | ${articles.length} meeting rows parsed` : ''}</p>
       </div>
@@ -417,8 +424,8 @@ export function ImportPlanPage() {
                     <td className="py-2 pr-4 font-medium text-stone-800">{c.po}</td>
                     <td className="py-2 pr-4 text-stone-600">{c.buyer}</td>
                     <td className="py-2 pr-4 tabular-nums text-stone-600">{c.quantity}</td>
-                    <td className="py-2 pr-4 text-stone-600">{c.planned_start ?? '�'}</td>
-                    <td className="py-2 pr-4 text-stone-600">{c.planned_end ?? '�'}</td>
+                    <td className="py-2 pr-4 text-stone-600">{c.planned_start ?? '—'}</td>
+                    <td className="py-2 pr-4 text-stone-600">{c.planned_end ?? '—'}</td>
                     <td className="max-w-[320px] truncate py-2 font-mono text-[11px] text-stone-400">{c.identity}</td>
                   </tr>
                 ))}

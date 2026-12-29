@@ -89,7 +89,13 @@ def trim_stage_map(articles: list[dict[str, Any]], overrides: dict[str, str] | N
             n = str(g.get("trim_group") or "").strip()
             if n:
                 names.add(n)
-    return {n: classify_trim_group(n, overrides) for n in sorted(names, key=str.lower)}
+    result = {n: classify_trim_group(n, overrides) for n in sorted(names, key=str.lower)}
+    if overrides:
+        for key in overrides:
+            kl = key.lower()
+            if kl not in result:
+                result[kl] = classify_trim_group(kl, overrides)
+    return result
 
 
 def _stage_trim_state(

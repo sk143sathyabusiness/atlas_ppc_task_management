@@ -4,10 +4,12 @@ import { corsHeaders, json } from '../_shared/http.ts'
 
 // Deletes a user (requires the users.remove permission). Body: { user_id }
 Deno.serve(async (req) => {
-  if (req.method === 'OPTIONS') return new Response('ok', { headers: corsHeaders })
+  if (req.method === 'OPTIONS') return new Response('ok', { headers: corsHeaders(req) })
+  const reply = (body: unknown, status = 200) => json(body, status, req)
+  if (req.method !== 'POST') return reply({ error: 'method not allowed' }, 405)
 
   const authHeader = req.headers.get('Authorization')
-  if (!authHeader) return json({ error: 'unauthorized' }, 401)
+  if (!authHeader) return reply({ error: 'unauthorized' }, 401)
 
   const userClient = createClient(
     Deno.env.get('SUPABASE_URL')!,
@@ -15,23 +17,37 @@ Deno.serve(async (req) => {
     { global: { headers: { Authorization: authHeader } } },
   )
   const { data: { user } } = await userClient.auth.getUser()
-  if (!user) return json({ error: 'unauthorized' }, 401)
+  if (!user) return reply({ error: 'unauthorized' }, 401)
 
   const { data: canRemove } = await userClient.rpc('has_permission', { perm: 'users.remove' })
-  if (!canRemove) return json({ error: 'forbidden: users.remove permission required' }, 403)
+  if (!canRemove) return reply({ error: 'forbidden: users.remove permission required' }, 403)
 
+  const { data: isMasterAdmin } = await userClient.rpc('is_master_admin')
   const admin = adminClient()
 
   let body: { user_id?: string }
   try {
-    body = await req.json()
+    const parsed = await req.json()
+    if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) {
+      return reply({ error: 'invalid JSON body' }, 400)
+    }
+    body = parsed as typeof body
   } catch {
-    return json({ error: 'invalid JSON body' }, 400)
+    return reply({ error: 'invalid JSON body' }, 400)
   }
-  if (!body.user_id) return json({ error: 'user_id is required' }, 400)
-  if (body.user_id === user.id) return json({ error: 'cannot delete yourself' }, 400)
+  if (!body.user_id) return reply({ error: 'user_id is required' }, 400)
+  if (body.user_id === user.id) return reply({ error: 'cannot delete yourself' }, 400)
+
+  const { data: target } = await admin
+    .from('profiles')
+    .select('role')
+    .eq('id', body.user_id)
+    .maybeSingle()
+  if ((target?.role === 'admin' || target?.role === 'master_admin') && !isMasterAdmin) {
+    return reply({ error: 'forbidden: only a master admin can remove an admin' }, 403)
+  }
 
   const { error } = await admin.auth.admin.deleteUser(body.user_id)
-  if (error) return json({ error: error.message }, 400)
-  return json({ deleted: body.user_id })
+  if (error) return reply({ error: error.message }, 400)
+  return reply({ deleted: body.user_id })
 })

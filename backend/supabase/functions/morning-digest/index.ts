@@ -5,13 +5,13 @@ import { json, isServiceRole } from '../_shared/http.ts'
 
 // Sends the morning digest on workdays (scheduled via cron in supabase/config.toml).
 Deno.serve(async (req) => {
-  if (!isServiceRole(req)) return json({ error: 'forbidden' }, 403)
+  if (!isServiceRole(req)) return json({ error: 'forbidden' }, 403, req)
   const admin = adminClient()
   const today = todayInTz()
 
   const { data: cal } = await admin.from('working_calendar').select('date, is_workday')
   if (!isWorkday(today, cal ?? [])) {
-    return json({ skipped: 'not a workday' })
+    return json({ skipped: 'not a workday' }, 200, req)
   }
 
   const { data: tasks } = await admin
@@ -19,7 +19,7 @@ Deno.serve(async (req) => {
     .select('id, title, quantity, done, department_id, priority, planned_end, status, departments(name)')
     .in('status', ['pending', 'in_progress'])
 
-  const { data: profiles } = await admin.from('profiles').select('id, email, role, department_id')
+  const { data: profiles } = await admin.from('profiles').select('id, email, role, department_id').eq('status', 'approved')
 
   const startOfDay = new Date(`${today.toISOString().slice(0, 10)}T00:00:00+05:30`)
   const { data: sentToday } = await admin
@@ -56,5 +56,5 @@ Deno.serve(async (req) => {
     sent++
   }
 
-  return json({ date: today.toISOString().slice(0, 10), digests_sent: sent })
+  return json({ date: today.toISOString().slice(0, 10), digests_sent: sent }, 200, req)
 })

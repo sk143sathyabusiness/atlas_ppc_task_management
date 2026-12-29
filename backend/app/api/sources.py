@@ -109,7 +109,7 @@ async def connect_onedrive(request: Request, body: SourceLink, store: UserStore)
 
 @router.post("/api/sources/refresh")
 async def refresh_sources(request: Request, store: UserStore) -> dict[Role, SourceStatus]:
-    for role in (*ALL_ROLES, 'history'):
+    for role in ALL_ROLES:
         snapshot = store.get(role)
         if snapshot is None or snapshot.data is None:
             continue
@@ -124,8 +124,4 @@ async def refresh_sources(request: Request, store: UserStore) -> dict[Role, Sour
             await _sync_source(store, role, snapshot.location, snapshot.source_kind, fetcher, request.app.state.settings.max_upload_bytes)
         except HTTPException:
             continue
-    result = {role: store.role_status(role) for role in ALL_ROLES}
-    history = store.role_status('history')
-    if history.has_document:
-        result['history'] = history
-    return result
+    return {role: store.role_status(role) for role in ALL_ROLES}

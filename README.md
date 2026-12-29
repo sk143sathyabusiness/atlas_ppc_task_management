@@ -15,24 +15,25 @@ Start the API in one terminal from the repository root (Python 3.12, PowerShell)
 cd backend
 python -m venv .venv
 .\.venv\Scripts\python -m pip install -r requirements.txt
-$env:ATLAS_SERVICE_KEY = 'local-dev-only'
+$env:SUPABASE_URL = 'https://<project-ref>.supabase.co'
+$env:SUPABASE_KEY = '<server-only service-role key>'
+$env:ATLAS_SERVICE_KEY = 'local-dev-only'   # optional: server-to-server / tests only
 .\.venv\Scripts\python -m uvicorn app.main:app --reload
 ```
 
 Check `http://localhost:8000/api/health`. The API allows `http://localhost:5173` by default. Workbook snapshots are in memory unless you apply `backend/atlas_source_snapshots.sql` and set `SUPABASE_URL` and `SUPABASE_KEY` (server-only service-role key) on the API server.
 
-In a second terminal, set up `frontend/.env.local` with `VITE_SUPABASE_URL` and `VITE_SUPABASE_ANON_KEY` for your task database, plus the following for local development:
+In a second terminal, set up `frontend/.env.local` with `VITE_SUPABASE_URL` and `VITE_SUPABASE_ANON_KEY` for your task database, plus:
 
 ```dotenv
 VITE_ENGINE_API_URL=http://localhost:8000
-VITE_ENGINE_API_KEY=local-dev-only
 ```
 
-From `frontend/`, run `npm ci` and `npm run dev`. Sign in to supply the `X-Atlas-User` header. The API also requires `X-Atlas-Key` matching `ATLAS_SERVICE_KEY` for protected routes.
+From `frontend/`, run `npm ci` and `npm run dev`. The browser signs each engine request with the signed-in Supabase access token (`Authorization: Bearer ...`); the API verifies it through Supabase Auth. Never put API secrets in `VITE_*` variables. `X-Atlas-Key` + `X-Atlas-User` remain only for server-to-server calls and the backend test suite.
 
 Routes: `/import-plan` (4-file import), `/warehouse`, `/stages`, `/trims`, `/packing`, `/ageing`, `/tasks`, `/reports`.
 
-Supabase migrations (pending apply/verify): `backend/supabase/migrations/20261226090000_ppc_assignments.sql`, `20261226093000_ppc_notifications.sql`. Notifications are log-only when no provider is configured.
+Supabase migrations applied through `20261230090000_ppc_notification_delivery.sql` (PPC assignments, notifications, ETA, month-week report, security hardening, alert delivery). Client alerts are queued in `ppc_notifications` and delivered by `ppc-notify-cron`; when no SMTP provider is configured the worker skips delivery and leaves rows queued.
 
 Tests: from `backend/` run `.\.venv\Scripts\python -m pytest -q`; from `frontend/` run `npm test` and `npm run build`.
 
@@ -140,10 +141,16 @@ supabase secrets set SMTP_HOST=smtp.gmail.com SMTP_PORT=465 \
   SMTP_FROM="Atlas Tasks <gmail address>" SITE_URL=https://<your-app-url>
 ```
 
+The Edge Functions also fall back to `GMAIL_ADDRESS` / `GMAIL_APP_PASSWORD` when
+`SMTP_*` is not set, so the same Gmail app password can be reused. `backend/supabase/config.jsonc`
+passes those same variables to Supabase Auth's SMTP block.
+
 ### Auth (dashboard)
 
-- Auth → Email: enable email OTP/magic link; configure SMTP with the Gmail account.
+- Auth → Email: enable email confirmations, OTP/magic links, and configure SMTP with the Gmail account
+  (`smtp.gmail.com:465`, `GMAIL_ADDRESS` / `GMAIL_APP_PASSWORD`).
 - Auth → Providers → Google: enable with the Google Client ID / Secret.
+- Password policy: minimum 8 characters with upper/lower case letters and a number.
 
 ### Scheduled functions
 
@@ -154,8 +161,13 @@ In the dashboard (Edge Functions → Schedules) create:
 | `morning-digest` | `30 8 * * 1-5` (Asia/Kolkata) | daily email/in-app digest |
 | `reminder-cron` | `0 * * * *` | hourly reminders until complete |
 | `escalation-cron` | `15 * * * *` | overdue / stalled / behind-plan escalations |
+| `ppc-notify-cron` | `*/15 * * * *` | delivers queued PPC alert emails (task released, ageing breach, packing short) |
 
 Cron calls must send the service role key as the `Authorization` header; the functions reject anything else.
+Migration `20261230090000_ppc_notification_delivery.sql` schedules `ppc-notify-cron` through `pg_cron`
+when the `pg_cron`, `pg_net` and Vault service-role secret are present. Alert rows are created idempotently
+in `ppc_notifications`; the worker claims due rows, emails approved assignees or PPC roles via the same
+SMTP/Gmail secrets, records `sent`/`failed`, and retries failed rows up to 3 attempts.
 
 ## Roles and access roadmap
 
@@ -226,6 +238,6 @@ the **People** page in the top bar instead of the Admin area.
 ## Deployment
 
 - Frontend: any static host (Vercel/Netlify) with the `VITE_*` env vars.
-- API: use `backend/render.yaml` with `backend` as the Render service root. Set `FRONTEND_ORIGIN` and `ATLAS_SERVICE_KEY` on the server. Switching an existing service to this repository requires changing its Git source in Render.
-- Production: `VITE_*` values are public. Keep the service key out of the browser. Use a trusted gateway that verifies the signed-in user, replaces both Atlas headers and forwards requests to the API.
+- API: use `backend/render.yaml` with `backend` as the Render service root. Set `FRONTEND_ORIGIN`, `SUPABASE_URL` and `SUPABASE_KEY` (server-only service-role key) on the server; `ATLAS_SERVICE_KEY` is only needed for server-to-server callers. Switching an existing service to this repository requires changing its Git source in Render.
+- Production: `VITE_*` values are public. Keep service keys out of the browser; the browser sends only the signed-in user's Supabase access token. If an old `VITE_ENGINE_API_KEY` / `ATLAS_SERVICE_KEY` was ever bundled or shipped, rotate it.
 - Supabase: push migrations and functions with the CLI commands above.

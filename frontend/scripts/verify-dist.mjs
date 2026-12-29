@@ -38,6 +38,9 @@ if (asset) {
       'built bundle is missing the engine API URL (VITE_ENGINE_API_URL was not set at build time)',
     )
   }
+  if (bundle.includes('X-Atlas-Key') || bundle.includes('X-Atlas-User')) {
+    problems.push('built bundle contains static Atlas API auth headers; use Supabase session tokens instead')
+  }
 }
 
 if (problems.length) {
