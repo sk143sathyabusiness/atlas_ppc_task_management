@@ -8,6 +8,9 @@ import httpx
 from app.core.config import Settings
 from app.services.store import SourceSnapshot
 
+_SNAPSHOT_TIMEOUT = httpx.Timeout(connect=10.0, read=45.0, write=45.0, pool=10.0)
+_REQUEST_ATTEMPTS = 2
+
 
 class SnapshotRepository(Protocol):
     def save(self, user_id: str, snapshot: SourceSnapshot) -> None: ...
@@ -38,6 +41,20 @@ class SupabaseRepository:
             "Authorization": f"Bearer {self._service_key}",
         }
 
+    def _request(self, method: str, url: str, **kwargs: Any) -> httpx.Response:
+        """Send an idempotent Supabase REST request, retrying one transient failure."""
+        for attempt in range(_REQUEST_ATTEMPTS):
+            try:
+                response = self._http.request(method, url, **kwargs)
+                if response.status_code >= 500 and attempt + 1 < _REQUEST_ATTEMPTS:
+                    continue
+                response.raise_for_status()
+                return response
+            except (httpx.TimeoutException, httpx.TransportError):
+                if attempt + 1 >= _REQUEST_ATTEMPTS:
+                    raise
+        raise RuntimeError("Supabase request failed without a response")
+
     def save(self, user_id: str, snapshot: SourceSnapshot) -> None:
         payload = {
             "user_id": user_id,
@@ -48,21 +65,21 @@ class SupabaseRepository:
             "last_error": snapshot.last_error,
             "data": base64.b64encode(snapshot.data).decode("ascii") if snapshot.data else None,
         }
-        response = self._http.post(
+        self._request(
+            "POST",
             f"{self._base_url}/rest/v1/atlas_source_snapshots",
             params={"on_conflict": "user_id,role"},
             json=payload,
             headers={**self._headers(), "Prefer": "resolution=merge-duplicates"},
         )
-        response.raise_for_status()
 
     def load_all(self, user_id: str) -> list[SourceSnapshot]:
-        response = self._http.get(
+        response = self._request(
+            "GET",
             f"{self._base_url}/rest/v1/atlas_source_snapshots",
             params={"select": "*", "user_id": f"eq.{user_id}"},
             headers=self._headers(),
         )
-        response.raise_for_status()
         return [self._to_snapshot(row) for row in response.json() if row.get("user_id") == user_id]
 
     def _to_snapshot(self, row: dict[str, Any]) -> SourceSnapshot:
@@ -83,6 +100,6 @@ def build_repository(settings: Settings) -> SnapshotRepository:
         return SupabaseRepository(
             base_url=settings.supabase_url,
             service_key=settings.supabase_key,
-            http=httpx.Client(),
+            http=httpx.Client(timeout=_SNAPSHOT_TIMEOUT),
         )
     return InMemoryRepository()

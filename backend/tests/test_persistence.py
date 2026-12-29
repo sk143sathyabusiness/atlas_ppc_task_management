@@ -1,7 +1,8 @@
+import httpx
 import pytest
 from fastapi import HTTPException
 
-from app.services.persistence import InMemoryRepository, build_repository
+from app.services.persistence import InMemoryRepository, SupabaseRepository, build_repository
 from app.core.config import Settings
 from app.services.store import SourceSnapshot, SourceStore
 
@@ -43,6 +44,34 @@ def test_store_rolls_back_when_repository_save_fails(capsys):
     assert exc_info.value.status_code == 503
     assert store.get('meeting') is previous
     assert 'table missing' in capsys.readouterr().out
+
+
+def test_supabase_repository_retries_one_timeout():
+    attempts = []
+
+    def handle(request):
+        attempts.append(request)
+        if len(attempts) == 1:
+            raise httpx.ReadTimeout("timed out", request=request)
+        return httpx.Response(201)
+
+    with httpx.Client(transport=httpx.MockTransport(handle)) as http:
+        repo = SupabaseRepository('https://db.test', 'service', http)
+        snap = SourceSnapshot('plan', 'upload', 'plan.xlsb', None, b'data', None)
+        repo.save('alice', snap)
+    assert len(attempts) == 2
+
+
+def test_build_repository_uses_long_snapshot_timeout():
+    repo = build_repository(Settings(
+        frontend_origin='http://x', max_upload_bytes=1,
+        supabase_url='https://db.test', supabase_key='service',
+        google_api_key=None, ms_client_id=None, ms_client_secret=None, ms_tenant_id=None,
+        poll_interval_seconds=300,
+    ))
+    assert isinstance(repo, SupabaseRepository)
+    assert repo._http.timeout.read == 45.0
+    assert repo._http.timeout.connect == 10.0
 
 
 def test_build_repository_without_supabase_env_stays_in_memory(monkeypatch):
