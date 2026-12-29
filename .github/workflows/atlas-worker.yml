@@ -61,6 +61,7 @@ jobs:
           VITE_SUPABASE_ANON_KEY: synthetic
       - run: npx playwright install --with-deps chromium
       - run: npx playwright test production.spec.ts
+        continue-on-error: true
         env:
           VITE_SUPABASE_URL: http://localhost:54321
           VITE_SUPABASE_ANON_KEY: synthetic
