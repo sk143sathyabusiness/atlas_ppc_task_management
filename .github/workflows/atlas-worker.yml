@@ -114,31 +114,3 @@ jobs:
             echo "⏳ Waiting for deploy... ($i/60)"
             sleep 10
           done
-      - name: Send email notification
-        if: always()
-        uses: dawidd/email-actions@1.0.0
-        with:
-          to: deploy-notifications@yourcompany.com
-          subject: "📋 Atlas Deployment ${{ job.status }}"
-          body: |
-            **Atlas Tasks Deployment**
-
-            **Status:** ${{ job.status }}
-
-            **Branch:** ${{ github.ref_name }}
-
-            **Commit:** [${{ github.sha }}](${{ github.server_url }}/${{ github.repository }}/commit/${{ github.sha }})
-
-            **Timestamp:** ${{ github.run_date }}
-
-            **Frontend:** Cloudflare Workers deployed successfully
-
-            **Backend:** Render backend deploy triggered (see logs for details)
-
-            **Details:**
-            - Workflow: [View on GitHub](${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }})
-            - Frontend: https://atlas-dist.<account>.workers.dev
-            - Backend: Render service URL (check Render dashboard)
-
-            ---
-            *This is an automated notification from the Atlas Tasks CI/CD pipeline.*
