@@ -165,9 +165,12 @@ describe('live engine snapshots', () => {
   it('recovers a failed article read on a passive retry without another rebuild', async () => {
     ensureLiveStarted()
     await vi.advanceTimersByTimeAsync(0)
-    readArticles.mockRejectedValueOnce(new Error('articles unavailable'))
-    await manualRefreshLive()
-    expect(getLiveState().error).toContain('articles unavailable')
+    readArticles.mockRejectedValue(new Error('articles unavailable'))
+    const updating = manualRefreshLive()
+    await vi.advanceTimersByTimeAsync(20_000)
+    await updating
+    expect(getLiveState().error).toMatch(/unable to reach/i)
+    readArticles.mockImplementation(async () => Response.json(articles))
     await vi.advanceTimersByTimeAsync(60_000)
     expect(getLiveState()).toMatchObject({ data: articles, loading: false, error: '' })
     expect(requests.filter(r => r === 'POST /api/trims/refresh')).toHaveLength(1)

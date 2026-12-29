@@ -101,4 +101,55 @@ describe('engineClient', () => {
     const { getStatuses } = await import('../src/production/engineClient')
     await expect(getStatuses()).rejects.toThrow('bad link')
   })
+
+  it('retries network failures for read requests and succeeds', async () => {
+    vi.useFakeTimers()
+    try {
+      const fetchMock = vi.fn()
+        .mockRejectedValueOnce(new TypeError('Failed to fetch'))
+        .mockResolvedValueOnce(new Response(JSON.stringify({
+          sources: Object.fromEntries(['meeting', 'bom', 'master', 'plan'].map(role => [role, { role, has_document: true }])),
+        }), { status: 200, headers: { 'Content-Type': 'application/json' } }))
+      vi.stubGlobal('fetch', fetchMock)
+      const { getStatuses } = await import('../src/production/engineClient')
+      const pending = getStatuses()
+      const assertion = expect(pending).resolves.toMatchObject({ plan: { has_document: true } })
+      await vi.runAllTimersAsync()
+      await assertion
+      expect(fetchMock).toHaveBeenCalledTimes(2)
+    } finally {
+      vi.useRealTimers()
+    }
+  })
+
+  it('retries upload network failures with the same form payload', async () => {
+    vi.useFakeTimers()
+    try {
+      const fetchMock = vi.fn()
+        .mockRejectedValueOnce(new TypeError('Failed to fetch'))
+        .mockResolvedValueOnce(new Response(JSON.stringify({ role: 'plan', source_kind: 'upload', location: 'plan.xlsb', has_document: true }), {
+          status: 200, headers: { 'Content-Type': 'application/json' },
+        }))
+      vi.stubGlobal('fetch', fetchMock)
+      const { uploadSource } = await import('../src/production/engineClient')
+      const file = new File(['x'], 'plan.xlsb')
+      const pending = uploadSource('plan', file)
+      const assertion = expect(pending).resolves.toMatchObject({ role: 'plan' })
+      await vi.runAllTimersAsync()
+      await assertion
+      expect(fetchMock).toHaveBeenCalledTimes(2)
+      expect(fetchMock.mock.calls[0][1].body).toBe(fetchMock.mock.calls[1][1].body)
+    } finally {
+      vi.useRealTimers()
+    }
+  })
+
+  it('does not retry non-idempotent writes after a network failure', async () => {
+    const fetchMock = vi.fn().mockRejectedValue(new TypeError('Failed to fetch'))
+    vi.stubGlobal('fetch', fetchMock)
+    const { addReceipt } = await import('../src/production/engineClient')
+    await expect(addReceipt({ article_id: 'a1', trim_group: 'Thread', qty: 2, reference: 'R1' }))
+      .rejects.toThrow(/unable to reach/i)
+    expect(fetchMock).toHaveBeenCalledTimes(1)
+  })
 })

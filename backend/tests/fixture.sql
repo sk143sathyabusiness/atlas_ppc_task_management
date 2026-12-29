@@ -54,4 +54,5 @@ create publication supabase_realtime;
 \ir ../supabase/migrations/20261230090000_ppc_notification_delivery.sql
 \ir ../supabase/migrations/20261230095000_atlas_source_snapshots.sql
 \ir ../supabase/migrations/20261230100000_atlas_source_storage.sql
+\ir ../supabase/migrations/20261230110000_atlas_api_keepalive.sql
 \ir production.sql

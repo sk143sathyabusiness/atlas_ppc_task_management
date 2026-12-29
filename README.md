@@ -33,7 +33,7 @@ From `frontend/`, run `npm ci` and `npm run dev`. The browser signs each engine 
 
 Routes: `/import-plan` (4-file import), `/warehouse`, `/stages`, `/trims`, `/packing`, `/ageing`, `/tasks`, `/reports`.
 
-Supabase migrations applied through `20261230100000_atlas_source_storage.sql` (PPC assignments, notifications, ETA, month-week report, security hardening, alert delivery, workbook snapshot persistence, snapshot object storage). Client alerts are queued in `ppc_notifications` and delivered by `ppc-notify-cron`; when no SMTP provider is configured the worker skips delivery and leaves rows queued.
+Supabase migrations applied through `20261230110000_atlas_api_keepalive.sql` (PPC assignments, notifications, ETA, month-week report, security hardening, alert delivery, workbook snapshot persistence, snapshot object storage, Render API keepalive). Client alerts are queued in `ppc_notifications` and delivered by `ppc-notify-cron`; when no SMTP provider is configured the worker skips delivery and leaves rows queued. The `atlas-api-keepalive` pg_cron job calls the public `/api/health` endpoint every 5 minutes to prevent Render's free instance from spinning down after 15 minutes of inactivity.
 
 Tests: from `backend/` run `.\.venv\Scripts\python -m pytest -q`; from `frontend/` run `npm test` and `npm run build`.
 

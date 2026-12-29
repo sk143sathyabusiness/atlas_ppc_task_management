@@ -144,6 +144,7 @@ type StatusResponse = { sources: Record<SourceRole, SourceStatus> }
 import { supabase } from '../lib/supabase'
 
 const BASE = (import.meta.env.VITE_ENGINE_API_URL ?? '').replace(/\/$/, '')
+const RETRY_DELAYS = [500, 1000, 2000, 4000, 8000] as const
 
 async function authHeaders(): Promise<Record<string, string>> {
   try {
@@ -155,30 +156,51 @@ async function authHeaders(): Promise<Record<string, string>> {
   }
 }
 
-async function request<T>(path: string, init: RequestInit = {}): Promise<T> {
-  const res = await fetch(`${BASE}${path}`, {
-    ...init,
-    headers: { ...(await authHeaders()), ...(init.headers as Record<string, string> | undefined) },
-  })
-  if (!res.ok) {
-    let detail = `Request failed (${res.status})`
+function wait(ms: number): Promise<void> {
+  return new Promise((resolve) => setTimeout(resolve, ms))
+}
+
+async function request<T>(path: string, init: RequestInit = {}, options: { retry?: boolean } = {}): Promise<T> {
+  const method = (init.method ?? 'GET').toUpperCase()
+  const retry = options.retry ?? (method === 'GET' || method === 'HEAD')
+  for (let attempt = 0; ; attempt++) {
+    let res: Response
     try {
-      const body = await res.json() as { detail?: unknown }
-      if (typeof body.detail === 'string') detail = body.detail
-      else if (Array.isArray(body.detail) && body.detail.length) detail = String((body.detail[0] as { msg?: unknown }).msg ?? detail)
+      res = await fetch(`${BASE}${path}`, {
+        ...init,
+        headers: { ...(await authHeaders()), ...(init.headers as Record<string, string> | undefined) },
+      })
     } catch {
-      /* ignore */
+      if (retry && attempt < RETRY_DELAYS.length) {
+        await wait(RETRY_DELAYS[attempt])
+        continue
+      }
+      throw new Error('Unable to reach the server. The service may be waking up; please try again in a moment.')
     }
-    throw new Error(detail)
+    if ((res.status === 502 || res.status === 504) && retry && attempt < RETRY_DELAYS.length) {
+      await wait(RETRY_DELAYS[attempt])
+      continue
+    }
+    if (!res.ok) {
+      let detail = `Request failed (${res.status})`
+      try {
+        const body = await res.json() as { detail?: unknown }
+        if (typeof body.detail === 'string') detail = body.detail
+        else if (Array.isArray(body.detail) && body.detail.length) detail = String((body.detail[0] as { msg?: unknown }).msg ?? detail)
+      } catch {
+        /* ignore */
+      }
+      throw new Error(detail)
+    }
+    return res.json() as Promise<T>
   }
-  return res.json() as Promise<T>
 }
 
 export async function uploadSource(role: SourceRole, file: File): Promise<SourceStatus> {
   const form = new FormData()
   form.set('role', role)
   form.set('file', file)
-  return request<SourceStatus>('/api/upload', { method: 'POST', body: form })
+  return request<SourceStatus>('/api/upload', { method: 'POST', body: form }, { retry: true })
 }
 
 export async function setDriveLink(role: SourceRole, link: string): Promise<SourceStatus> {
