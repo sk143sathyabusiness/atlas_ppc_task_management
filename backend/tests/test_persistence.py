@@ -1,3 +1,6 @@
+import pytest
+from fastapi import HTTPException
+
 from app.services.persistence import InMemoryRepository, build_repository
 from app.core.config import Settings
 from app.services.store import SourceSnapshot, SourceStore
@@ -21,6 +24,26 @@ def test_store_survives_repository_load_failure(capsys):
     assert store.get("meeting") is None
     assert set(store.statuses().keys()) == {"meeting", "bom", "master", "plan"}
     assert "boom" in capsys.readouterr().out
+
+class _FailingSaveRepository:
+    def save(self, user_id, snapshot):
+        raise RuntimeError("table missing")
+
+    def load_all(self, user_id):
+        return []
+
+
+def test_store_rolls_back_when_repository_save_fails(capsys):
+    store = SourceStore('alice', _FailingSaveRepository())
+    previous = SourceSnapshot('meeting', 'upload', 'old.xlsx', None, b'old', None)
+    store._snapshots['meeting'] = previous
+    new = SourceSnapshot('meeting', 'upload', 'new.xlsx', None, b'new', None)
+    with pytest.raises(HTTPException) as exc_info:
+        store.set_snapshot(new)
+    assert exc_info.value.status_code == 503
+    assert store.get('meeting') is previous
+    assert 'table missing' in capsys.readouterr().out
+
 
 def test_build_repository_without_supabase_env_stays_in_memory(monkeypatch):
     monkeypatch.delenv("SUPABASE_URL", raising=False)

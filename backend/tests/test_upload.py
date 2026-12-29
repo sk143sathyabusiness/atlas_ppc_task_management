@@ -22,6 +22,30 @@ def test_upload_oversized_is_413(client):
                            files={"file": ("big.xlsx", big, "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet")})
     assert response.status_code == 413
 
+class _FailingSaveRepository:
+    def save(self, user_id, snapshot):
+        raise RuntimeError("table missing")
+
+    def load_all(self, user_id):
+        return []
+
+
+def test_upload_repository_failure_returns_cors_safe_503(client):
+    from app.services.store import SessionRegistry, SourceStore
+
+    client.app.state.sessions = SessionRegistry(_FailingSaveRepository())
+    response = client.post(
+        "/api/upload",
+        headers={"Origin": "http://localhost:5173"},
+        data={"role": "plan"},
+        files={"file": ("plan.xlsb", b"data")},
+    )
+    assert response.status_code == 503
+    assert response.json()["detail"] == "Could not save the uploaded source. Please try again."
+    assert response.headers.get("access-control-allow-origin") == "http://localhost:5173"
+    assert SourceStore.for_user("test-user", client.app.state.sessions).get("plan") is None
+
+
 def test_status_lists_all_four_roles(client):
     body = client.get("/api/sources/status").json()
     assert set(body.keys()) == {"meeting", "bom", "master", "plan"}

@@ -106,9 +106,22 @@ class SourceStore:
                 self._snapshots['history'] = snapshot
             return state
         with self.lock:
+            previous = self._snapshots.get(snapshot.role)
             self._snapshots[snapshot.role] = snapshot
         if self._repository is not None:
-            self._repository.save(self._user_id, snapshot)
+            try:
+                self._repository.save(self._user_id, snapshot)
+            except Exception as exc:
+                with self.lock:
+                    if previous is None:
+                        self._snapshots.pop(snapshot.role, None)
+                    else:
+                        self._snapshots[snapshot.role] = previous
+                print(f"Warning: could not save snapshot to repository: {exc}")
+                raise HTTPException(
+                    status_code=503,
+                    detail="Could not save the uploaded source. Please try again.",
+                ) from exc
         return None
 
     def history_state(self) -> dict:

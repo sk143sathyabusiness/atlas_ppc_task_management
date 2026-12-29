@@ -35,4 +35,5 @@ create publication supabase_realtime;
 \ir ../supabase/migrations/20261226120000_ppc_month_week_report.sql
 \ir ../supabase/migrations/20261229090000_security_hardening.sql
 \ir ../supabase/migrations/20261230090000_ppc_notification_delivery.sql
+\ir ../supabase/migrations/20261230095000_atlas_source_snapshots.sql
 \ir production.sql
