@@ -43,6 +43,52 @@ export function smtpConfig(): SmtpConfig | null {
   }
 }
 
+const RETRYABLE_CODES = new Set([
+  'ECONNECTION',
+  'ECONNRESET',
+  'EDNS',
+  'ESOCKET',
+  'ETIMEDOUT',
+  'EAI_AGAIN',
+])
+
+const RETRYABLE_RESPONSE_CODES = new Set([421, 450, 451, 452])
+
+function isTransientSmtpError(err: unknown): boolean {
+  const detail = err as { code?: string; responseCode?: number } | null
+  if (!detail) return false
+  if (detail.code && RETRYABLE_CODES.has(detail.code)) return true
+  return typeof detail.responseCode === 'number' && RETRYABLE_RESPONSE_CODES.has(detail.responseCode)
+}
+
+function sleep(ms: number): Promise<void> {
+  return new Promise((resolve) => setTimeout(resolve, ms))
+}
+
+let pooledTransport: ReturnType<typeof nodemailer.createTransport> | null = null
+
+// Reuse authenticated SMTP connections across messages. Creating a new
+// transporter per email logs in for every recipient, which trips Gmail's
+// "454 Too many login attempts" rate limit during scheduled batches.
+function smtpTransport(config: SmtpConfig): ReturnType<typeof nodemailer.createTransport> {
+  if (!pooledTransport) {
+    pooledTransport = nodemailer.createTransport({
+      host: config.host,
+      port: config.port,
+      secure: config.secure,
+      auth: { user: config.user, pass: config.pass },
+      pool: true,
+      maxConnections: 2,
+      maxMessages: Infinity,
+      connectionTimeout: 10_000,
+      greetingTimeout: 10_000,
+      socketTimeout: 20_000,
+      tls: { minVersion: 'TLSv1.2' },
+    })
+  }
+  return pooledTransport
+}
+
 // Sends through the company Gmail SMTP (app password).
 export async function sendEmail(msg: EmailMessage): Promise<ChannelResult> {
   const config = smtpConfig()
@@ -57,30 +103,32 @@ export async function sendEmail(msg: EmailMessage): Promise<ChannelResult> {
     return 'failed'
   }
 
-  const transporter = nodemailer.createTransport({
-    host: config.host,
-    port: config.port,
-    secure: config.secure,
-    auth: { user: config.user, pass: config.pass },
-    connectionTimeout: 10_000,
-    greetingTimeout: 10_000,
-    socketTimeout: 20_000,
-    tls: { minVersion: 'TLSv1.2' },
-  })
-
-  try {
-    await transporter.sendMail({
-      from: config.from,
-      to,
-      subject: msg.subject,
-      text: msg.text,
-    })
-    return 'sent'
-  } catch (err) {
-    const detail = err as { code?: string; response?: string } | null
-    console.error('email send failed', { code: detail?.code, response: detail?.response })
-    return 'failed'
-  } finally {
-    transporter.close?.()
+  const transporter = smtpTransport(config)
+  let lastError: unknown = null
+  for (let attempt = 1; attempt <= 3; attempt++) {
+    try {
+      await transporter.sendMail({
+        from: config.from,
+        to,
+        subject: msg.subject,
+        text: msg.text,
+      })
+      return 'sent'
+    } catch (err) {
+      lastError = err
+      if (attempt < 3 && isTransientSmtpError(err)) {
+        await sleep(attempt * 1500)
+        continue
+      }
+      break
+    }
   }
+
+  const detail = lastError as { code?: string; responseCode?: number; response?: string } | null
+  console.error('email send failed', {
+    code: detail?.code,
+    responseCode: detail?.responseCode,
+    response: detail?.response,
+  })
+  return 'failed'
 }
