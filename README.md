@@ -145,6 +145,17 @@ The Edge Functions also fall back to `GMAIL_ADDRESS` / `GMAIL_APP_PASSWORD` when
 `SMTP_*` is not set, so the same Gmail app password can be reused. `backend/supabase/config.jsonc`
 passes those same variables to Supabase Auth's SMTP block.
 
+Cron authentication and privileged Edge Function database access use `ATLAS_SERVICE_ROLE_KEY`.
+Set it to the project's current legacy `service_role` key (the same value stored in Vault as
+`service_role_key`):
+
+```bash
+supabase secrets set ATLAS_SERVICE_ROLE_KEY=<service_role key>
+```
+
+If `ATLAS_SERVICE_ROLE_KEY` is unset, the functions fall back to the platform-injected
+`SUPABASE_SERVICE_ROLE_KEY`.
+
 ### Auth (dashboard)
 
 - Auth → Email: enable email confirmations, OTP/magic links, and configure SMTP with the Gmail account

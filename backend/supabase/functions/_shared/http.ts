@@ -1,3 +1,5 @@
+import { serviceRoleKey } from './serviceKey.ts'
+
 const DEFAULT_ALLOWED_ORIGINS = [
   'https://tasks.atlasppcworkflow.dpdns.org',
   'http://localhost:5173',
@@ -45,7 +47,7 @@ function safeEqual(a: string, b: string): boolean {
 // True only when the caller presents the project's service-role key
 // (cron invocations). Decoding an unsigned JWT payload is never trusted.
 export function isServiceRole(req: Request): boolean {
-  const expected = (Deno.env.get('SUPABASE_SERVICE_ROLE_KEY') ?? '').trim()
+  const expected = serviceRoleKey()
   if (!expected) return false
   const header = (req.headers.get('Authorization') ?? '').trim()
   const match = /^Bearer\s+(.+)$/i.exec(header)
