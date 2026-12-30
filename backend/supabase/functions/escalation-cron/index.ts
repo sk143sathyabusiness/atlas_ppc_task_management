@@ -82,15 +82,19 @@ Deno.serve(async (req) => {
 
       if (!hit) continue
       const title = `Escalation: ${rule.name}`
-      if (sent.has(`${task.id}:${title}`)) continue
-      sent.add(`${task.id}:${title}`)
+      const key = `${task.id}:${title}`
+      if (sent.has(key)) continue
 
       const recipients = new Set<string>()
       if (rule.notify_creator) recipients.add(task.created_by)
       for (const p of profiles ?? []) if (p.role === rule.notify_role) recipients.add(p.id)
+      if (!recipients.size) continue
+      // Keep all recipients of one task/rule together so daily dedup cannot
+      // skip someone when a batch boundary falls mid-task.
+      if (jobs.length + recipients.size > MAX_BATCH) continue
+      sent.add(key)
 
       for (const id of recipients) {
-        if (jobs.length >= MAX_BATCH) break
         const p = byId.get(id)
         jobs.push({
           user_id: id,
