@@ -55,4 +55,5 @@ create publication supabase_realtime;
 \ir ../supabase/migrations/20261230095000_atlas_source_snapshots.sql
 \ir ../supabase/migrations/20261230100000_atlas_source_storage.sql
 \ir ../supabase/migrations/20261230110000_atlas_api_keepalive.sql
+\ir ../supabase/migrations/20261230113000_cron_request_timeouts.sql
 \ir production.sql

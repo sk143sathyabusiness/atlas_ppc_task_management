@@ -1,7 +1,10 @@
 import { adminClient } from '../_shared/supabase.ts'
-import { notify } from '../_shared/notify.ts'
+import { notify, type NotifyInput } from '../_shared/notify.ts'
+import { mapLimit } from '../_shared/concurrency.ts'
 import { isWorkday, todayInTz } from '../_shared/workday.ts'
 import { json, isServiceRole } from '../_shared/http.ts'
+
+const MAX_BATCH = 120
 
 // Hourly reminder loop: on workdays, notifies department members and PPC
 // about every incomplete task once per user per task per day, until the
@@ -30,25 +33,30 @@ Deno.serve(async (req) => {
     .gte('created_at', startOfDay.toISOString())
   const sent = new Set((sentToday ?? []).map((n: { user_id: string; task_id: string }) => `${n.user_id}:${n.task_id}`))
 
-  let reminders = 0
+  const jobs: NotifyInput[] = []
   for (const task of tasks) {
+    if (jobs.length >= MAX_BATCH) break
     const recipients = (profiles ?? []).filter(
       (p: { role: string; department_id: string | null }) =>
         p.role === 'ppc' || p.department_id === task.department_id,
     )
     for (const r of recipients) {
-      if (sent.has(`${r.id}:${task.id}`)) continue
-      await notify(admin, {
+      if (jobs.length >= MAX_BATCH) break
+      const key = `${r.id}:${task.id}`
+      if (sent.has(key)) continue
+      sent.add(key)
+      jobs.push({
         user_id: r.id,
         type: 'task_reminder',
         task_id: task.id,
         title: `Reminder: ${task.title}`,
-        body: `Still open: ${task.done}/${task.quantity}${task.planned_end ? ` – due ${task.planned_end}` : ''}. Report progress to stop reminders.`,
+        body: `Still open: ${task.done}/${task.quantity}${task.planned_end ? ` - due ${task.planned_end}` : ''}. Report progress to stop reminders.`,
         email: r.email,
       })
-      reminders++
     }
   }
+  await mapLimit(jobs, 5, (job) => notify(admin, job))
+  const reminders = jobs.length
 
   await admin
     .from('tasks')

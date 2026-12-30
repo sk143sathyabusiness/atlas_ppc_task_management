@@ -1,5 +1,6 @@
 import { adminClient } from '../_shared/supabase.ts'
-import { notify } from '../_shared/notify.ts'
+import { notify, type NotifyInput } from '../_shared/notify.ts'
+import { mapLimit } from '../_shared/concurrency.ts'
 import { isWorkday, todayInTz } from '../_shared/workday.ts'
 import { json, isServiceRole } from '../_shared/http.ts'
 
@@ -29,7 +30,7 @@ Deno.serve(async (req) => {
     .gte('created_at', startOfDay.toISOString())
   const alreadySent = new Set((sentToday ?? []).map((n: { user_id: string }) => n.user_id))
 
-  let sent = 0
+  const jobs: NotifyInput[] = []
   for (const profile of profiles ?? []) {
     if (alreadySent.has(profile.id)) continue
 
@@ -46,15 +47,15 @@ Deno.serve(async (req) => {
       )
       .join('\n')
 
-    await notify(admin, {
+    jobs.push({
       user_id: profile.id,
       type: 'daily_digest',
       title: `Morning digest: ${mine.length} open task${mine.length === 1 ? '' : 's'}`,
       body: lines,
       email: profile.email,
     })
-    sent++
   }
 
-  return json({ date: today.toISOString().slice(0, 10), digests_sent: sent }, 200, req)
+  await mapLimit(jobs, 5, (job) => notify(admin, job))
+  return json({ date: today.toISOString().slice(0, 10), digests_sent: jobs.length }, 200, req)
 })

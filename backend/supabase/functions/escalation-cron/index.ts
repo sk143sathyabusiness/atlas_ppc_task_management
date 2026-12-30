@@ -1,7 +1,10 @@
 import { adminClient } from '../_shared/supabase.ts'
-import { notify } from '../_shared/notify.ts'
+import { notify, type NotifyInput } from '../_shared/notify.ts'
+import { mapLimit } from '../_shared/concurrency.ts'
 import { isWorkday, todayInTz, workdaysBetween } from '../_shared/workday.ts'
 import { json, isServiceRole } from '../_shared/http.ts'
+
+const MAX_BATCH = 120
 
 interface Rule {
   id: string
@@ -50,7 +53,7 @@ Deno.serve(async (req) => {
     .gte('created_at', startOfDay.toISOString())
   const sent = new Set((sentToday ?? []).map((n: { task_id: string; title: string }) => `${n.task_id}:${n.title}`))
 
-  let escalations = 0
+  const jobs: NotifyInput[] = []
   for (const rule of rules as Rule[]) {
     for (const task of tasks) {
       let hit = false
@@ -87,19 +90,20 @@ Deno.serve(async (req) => {
       for (const p of profiles ?? []) if (p.role === rule.notify_role) recipients.add(p.id)
 
       for (const id of recipients) {
+        if (jobs.length >= MAX_BATCH) break
         const p = byId.get(id)
-        await notify(admin, {
+        jobs.push({
           user_id: id,
           type: 'escalation',
           task_id: task.id,
           title,
-          body: `"${task.title}" (${task.done}/${task.quantity}) – ${reason}`,
+          body: `"${task.title}" (${task.done}/${task.quantity}) - ${reason}`,
           email: p?.email ?? null,
         })
-        escalations++
       }
     }
   }
 
-  return json({ date: todayKey, escalations }, 200, req)
+  await mapLimit(jobs, 5, (job) => notify(admin, job))
+  return json({ date: todayKey, escalations: jobs.length }, 200, req)
 })
