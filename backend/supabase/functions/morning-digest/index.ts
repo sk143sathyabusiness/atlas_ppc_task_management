@@ -1,6 +1,7 @@
 import { adminClient } from '../_shared/supabase.ts'
 import { notify, type NotifyInput } from '../_shared/notify.ts'
 import { mapLimit } from '../_shared/concurrency.ts'
+import { applyEmailBudget, remainingEmailBudget } from '../_shared/emailQuota.ts'
 import { isWorkday, todayInTz } from '../_shared/workday.ts'
 import { json, isServiceRole } from '../_shared/http.ts'
 
@@ -56,6 +57,7 @@ Deno.serve(async (req) => {
     })
   }
 
-  await mapLimit(jobs, 5, (job) => notify(admin, job))
+  const budgetedJobs = applyEmailBudget(jobs, await remainingEmailBudget(admin))
+  await mapLimit(budgetedJobs, 5, (job) => notify(admin, job))
   return json({ date: today.toISOString().slice(0, 10), digests_sent: jobs.length }, 200, req)
 })

@@ -1,6 +1,8 @@
 import { adminClient } from '../_shared/supabase.ts'
 import { notify, type NotifyInput } from '../_shared/notify.ts'
 import { mapLimit } from '../_shared/concurrency.ts'
+import { applyEmailBudget, remainingEmailBudget } from '../_shared/emailQuota.ts'
+import { selectReminderRecipients } from '../_shared/reminder_recipients.ts'
 import { isWorkday, todayInTz } from '../_shared/workday.ts'
 import { json, isServiceRole } from '../_shared/http.ts'
 
@@ -25,6 +27,15 @@ Deno.serve(async (req) => {
   if (!tasks?.length) return json({ reminders: 0 }, 200, req)
 
   const { data: profiles } = await admin.from('profiles').select('id, email, role, department_id').eq('status', 'approved')
+  const { data: departments } = await admin.from('departments').select('id, code, name')
+  const ppcDepartmentIds = new Set(
+    (departments ?? [])
+      .filter(
+        (d: { id: string; code: string | null; name: string | null }) =>
+          (d.code ?? '').toUpperCase() === 'PPC' || (d.name ?? '').toUpperCase() === 'PPC',
+      )
+      .map((d: { id: string }) => d.id),
+  )
   const startOfDay = new Date(`${todayKey}T00:00:00+05:30`)
   const { data: sentToday } = await admin
     .from('notifications')
@@ -36,10 +47,7 @@ Deno.serve(async (req) => {
   const jobs: NotifyInput[] = []
   for (const task of tasks) {
     if (jobs.length >= MAX_BATCH) break
-    const recipients = (profiles ?? []).filter(
-      (p: { role: string; department_id: string | null }) =>
-        p.role === 'ppc' || p.department_id === task.department_id,
-    )
+    const recipients = selectReminderRecipients(profiles ?? [], task.department_id, ppcDepartmentIds)
     for (const r of recipients) {
       if (jobs.length >= MAX_BATCH) break
       const key = `${r.id}:${task.id}`
@@ -55,7 +63,8 @@ Deno.serve(async (req) => {
       })
     }
   }
-  await mapLimit(jobs, 5, (job) => notify(admin, job))
+  const budgetedJobs = applyEmailBudget(jobs, await remainingEmailBudget(admin))
+  await mapLimit(budgetedJobs, 5, (job) => notify(admin, job))
   const reminders = jobs.length
 
   await admin
